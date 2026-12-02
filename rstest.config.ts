@@ -10,10 +10,19 @@ export default defineConfig({
   setupFiles: ['./test/setup.ts'],
   include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
   coverage: {
-    provider: 'v8',
+    provider: 'istanbul',
     reporters: ['text', 'json-summary'],
     reportsDirectory: 'coverage',
     include: ['src/**/*.{ts,tsx}'],
-    exclude: ['src/**/*.d.ts', 'src/**/*.css', 'src/presentation/features/editor/allowedPalette.ts', 'src/presentation/features/editor/BpmnCanvas.tsx'],
+    exclude: [
+      'src/**/*.d.ts',
+      'src/**/*.css',
+      // Types only.
+      'src/domain/entities/definition.ts',
+      'src/domain/entities/problem.ts',
+      // bpmn-js needs a layout engine: the modeler and the viewer are covered by the browser suite (build step 9).
+      'src/presentation/features/editor/DiagramCanvas.tsx',
+      'src/presentation/features/viewer/BpmnViewer.tsx',
+    ],
   },
 })

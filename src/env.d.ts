@@ -31,3 +31,13 @@ declare module 'bpmn-js/lib/Modeler' {
     destroy(): void
   }
 }
+
+// bpmn-moddle ships generated element types but no declaration of its model class.
+declare module 'bpmn-moddle' {
+  export class BpmnModdle {
+    constructor(packages?: Record<string, unknown>)
+    create(type: string, attrs?: Record<string, unknown>): unknown
+    fromXML(xml: string, typeName?: string): Promise<{ rootElement: unknown; warnings: { message?: string }[] }>
+    toXML(element: unknown, options?: { format?: boolean }): Promise<{ xml: string }>
+  }
+}

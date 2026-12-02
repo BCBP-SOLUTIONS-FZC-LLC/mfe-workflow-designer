@@ -6,7 +6,7 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
 const version = (process.env.BUILD_VERSION || pkg.version).replace(/^v/, '')
 const entry = readFileSync(new URL('../dist/remoteEntry.js', import.meta.url))
 
-const ownerDomain = 'portal'
+const ownerDomain = 'workflow'
 if (!DOMAINS.includes(ownerDomain)) throw new Error(`ownerDomain "${ownerDomain}" is not one of ${DOMAINS.join(', ')}`)
 
 const manifestEntry = {

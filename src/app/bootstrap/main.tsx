@@ -1,12 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource-variable/geist'
 import '@fontsource-variable/inter'
 import { MFEErrorBoundary } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 import App from '../routes/App'
 import { APP_ID } from '../../shared/constants/app'
 import { startStandalone } from '../../infrastructure/configuration/standalone'
-import { readStoredAppTheme, showAppTheme } from '../../presentation/theme/themeMode'
+import { readStoredAppTheme, showAppTheme } from '../../infrastructure/storage/theme'
 
 showAppTheme(readStoredAppTheme())
 

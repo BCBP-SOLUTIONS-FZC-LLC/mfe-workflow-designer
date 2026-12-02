@@ -6,9 +6,8 @@ import { createTestPlatform, renderMetricInventory } from '@bcbp-solutions-fzc-l
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from '@rstest/core'
-import { editingVersion } from '../../../src/domain/entities/types'
-import { METRICS, METRIC_PREFIX, recordFromReducer, recordMetric, recordWorkflowAction } from '../../../src/infrastructure/telemetry/metrics'
-import { createInitialState } from '../../../src/infrastructure/storage/seed'
+import { WORKFLOW_ACTIONS } from '../../../src/domain/vocabulary'
+import { METRICS, METRIC_PREFIX, recordMetric, recordWorkflowAction } from '../../../src/infrastructure/telemetry/metrics'
 import { APP_ID } from '../../../src/shared/constants/app'
 
 const ROOT = join(import.meta.dirname, '../../..')
@@ -32,7 +31,7 @@ async function inShell() {
   createTestPlatform()
   const previous = globalThis.fetch
   globalThis.fetch = async () =>
-    Response.json({ [APP_ID]: { entry: '/remotes/workflows/0.0.0/remoteEntry.js', version: '0.0.0', ownerDomain: 'portal' } })
+    Response.json({ [APP_ID]: { entry: '/remotes/workflows/0.0.0/remoteEntry.js', version: '0.0.0', ownerDomain: 'workflow' } })
   try {
     await loadManifest()
   } finally {
@@ -47,10 +46,10 @@ const series = (name: string) =>
     .filter((line) => line.startsWith(`${name}{`) || line.startsWith(`${name} `))
 
 describe('metric definitions (observability standard)', () => {
-  it('are Tier 3: portal_workflows_*, never platform_*, a registry metric or a legacy name', () => {
-    expect(METRIC_PREFIX).toBe(`portal_${APP_ID}_`)
+  it('are Tier 3: workflow_workflows_*, never platform_*, a registry metric or a legacy name', () => {
+    expect(METRIC_PREFIX).toBe(`workflow_${APP_ID}_`)
     for (const definition of definitions) {
-      expect(definition.name, definition.name).toMatch(/^portal_workflows_[a-z0-9_]+$/)
+      expect(definition.name, definition.name).toMatch(/^workflow_workflows_[a-z0-9_]+$/)
       expect(registryNames.has(definition.name), definition.name).toBe(false)
       expect(registry.legacyNames, definition.name).not.toContain(definition.name)
       expect(registry.exemptPrefixes.some((prefix) => definition.name.startsWith(prefix)), definition.name).toBe(false)
@@ -84,14 +83,14 @@ describe('metric definitions (observability standard)', () => {
     const inventory = renderMetricInventory()
     for (const definition of definitions) {
       expect(inventory, definition.name).toContain(`# TYPE ${definition.name} ${definition.type}`)
-      for (const line of series(definition.name)) expect(line).toMatch(/domain="portal",environment="test",.*service="workflows"/)
+      for (const line of series(definition.name)) expect(line).toMatch(/domain="workflow",environment="test",.*service="workflows"/)
     }
   })
 
   it('match the inventory in docs/observability/metrics.md', () => {
     const doc = readFileSync(join(ROOT, 'docs/observability/metrics.md'), 'utf8')
     const rows = new Map(
-      [...doc.matchAll(/^\| `(portal_workflows_[a-z0-9_]+)` \| (\w+) \| ([^|]*) \| ([^|]*) \|$/gm)].map((match) => [match[1]!, match]),
+      [...doc.matchAll(/^\| `(workflow_workflows_[a-z0-9_]+)` \| (\w+) \| ([^|]*) \| ([^|]*) \|$/gm)].map((match) => [match[1]!, match]),
     )
     expect([...rows.keys()].sort()).toEqual(definitions.map((definition) => definition.name).sort())
     for (const definition of definitions) {
@@ -107,19 +106,10 @@ describe('metric definitions (observability standard)', () => {
 })
 
 describe('recording', () => {
-  const now = '2026-11-14T00:00:00.000Z'
-
-  function publish(id: string) {
-    const state = createInitialState()
-    const workflow = state.workflows.find((item) => item.id === id)!
-    const version = editingVersion(workflow)!
-    recordFromReducer(state, { type: 'publish', workflowId: id, xml: version.xml, nodes: version.nodes, actor: 'Avery Chen', now })
-  }
-
   it('leaves run-time validation to the SDK: it drops a value outside a registry vocabulary', async () => {
     await inShell()
     recordMetric('actions', 1, { action: 'publish', outcome: 'timeout' as never })
-    expect(series('portal_workflows_actions_total')).toEqual([])
+    expect(series('workflow_workflows_actions_total')).toEqual([])
   })
 
   it('records nothing and warns once without the remote in the manifest (standalone)', () => {
@@ -128,27 +118,25 @@ describe('recording', () => {
       recordWorkflowAction('export', 'success')
       recordWorkflowAction('export', 'failure')
     }).not.toThrow()
-    expect(series('portal_workflows_actions_total')).toEqual([])
+    expect(series('workflow_workflows_actions_total')).toEqual([])
     expect(logs.filter((log) => log.body === 'workflows metrics unavailable').length).toBeLessThanOrEqual(1)
   })
 
-  it('counts a refused publish, a conflict and a lock as failure, and an accepted publish as success', async () => {
+  it('counts each action by how it ended, and only by action and outcome', async () => {
     await inShell()
-    publish('wf-clarification')
-    publish('wf-award')
-    publish('wf-signature')
-    publish('wf-intake')
-    const lines = series('portal_workflows_actions_total')
-    expect(lines.some((line) => line.includes('action="publish"') && line.includes('outcome="failure"'))).toBe(true)
+    recordWorkflowAction('publish', 'success')
+    recordWorkflowAction('publish', 'failure')
+    recordWorkflowAction('write_credential', 'error')
+    const lines = series('workflow_workflows_actions_total')
     expect(lines.some((line) => line.includes('action="publish"') && line.includes('outcome="success"'))).toBe(true)
+    expect(lines.some((line) => line.includes('action="publish"') && line.includes('outcome="failure"'))).toBe(true)
+    expect(lines.some((line) => line.includes('action="write_credential"') && line.includes('outcome="error"'))).toBe(true)
+    // No other label: never a connector, a field, a workflow or a key.
+    for (const line of lines) expect(line.replace(/domain="workflow"|environment="test"|service="workflows"|action="\w+"|outcome="\w+"/g, '')).not.toMatch(/\w+="/)
   })
 
-  it('does not count an autosave', async () => {
-    await inShell()
-    const state = createInitialState()
-    const workflow = state.workflows.find((item) => item.id === 'wf-intake')!
-    const version = editingVersion(workflow)!
-    recordFromReducer(state, { type: 'saveDraft', workflowId: workflow.id, xml: version.xml, nodes: version.nodes, now })
-    expect(series('portal_workflows_actions_total')).toEqual([])
+  it('knows the actions the screens count: every one of them is in the documented list', () => {
+    const doc = readFileSync(join(ROOT, 'docs/observability/metrics.md'), 'utf8')
+    for (const action of WORKFLOW_ACTIONS) expect(doc, action).toContain(`\`${action}\``)
   })
 })

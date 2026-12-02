@@ -1,31 +1,57 @@
-import { useMemo, useRef } from 'react'
-import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+// D1, the workflow list (LLD §7.1, spec D1): server-paged, with the filters in the URL, a derived status chip, a "Needs
+// attention" chip, and the New workflow dialog. Columns are what the list returns: no validity, stage binding or published
+// by/at (WF-FE-Q8, Q4).
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useRouteTemplate, useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
+import { formatDate } from '@bcbp-solutions-fzc-llc/frontend-sdk/i18n'
+import { workflowBase } from '../../application/queries/paths'
+import { pageCount, parseListState, toListParams, withFilter, type DraftFilter, type StatusFilter } from '../../application/queries/workflowList'
+import { derivedStatus } from '../../domain/rules/definition'
+import type { WorkflowSummary } from '../../domain/entities/definition'
 import { APP_ID } from '../../shared/constants/app'
-import { Badge, Dialog, PageHeader, PrimaryButton, SecondaryButton, SelectInput, TextInput, statusTone } from '../components/ui'
-import { activeVersionLabel, draftLabel, filterWorkflows, publicationLabel, workflowBase } from '../../application/queries/query'
-import type { AppShellOutletContext } from '../../app/layouts/appShellContext'
-import { useWorkflows } from '../../app/providers/WorkflowProvider'
-import { useListUi } from '../state/studioUi'
+import { useDebounced } from '../../shared/hooks/useDebounced'
+import { Badge, PageHeader, PrimaryButton, SecondaryButton, SelectInput, TextInput } from '../components/ui'
+import NewWorkflowDialog from '../features/workflows/NewWorkflowDialog'
+import { useAttentionCount, useWorkflowList } from '../features/workflows/queries'
+import type { AppShellOutletContext } from '../state/outletContext'
 
-export default function WorkflowListPage() {
+const DAY: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' }
+const day = (iso: string) => formatDate(iso.slice(0, 10), DAY) || iso
+
+export default function WorkflowListPage({ creating = false }: { creating?: boolean }) {
   useRouteTemplate('/t/:slug/workflows')
   const t = useT(APP_ID)
   const navigate = useNavigate()
   const location = useLocation()
   const base = workflowBase(location.pathname)
-  const { search, readOnly } = useOutletContext<AppShellOutletContext>()
-  const { workflows, createBlank, upload, cloneWorkflow, archiveWorkflow } = useWorkflows()
-  const fileRef = useRef<HTMLInputElement>(null)
-  const list = useListUi()
-  if (search !== list.seenSearch) list.syncSearch(search)
-  const { localSearch, status, draft, validity, menuOpen, blankOpen, name, key, stageBinding } = list
-  const { setLocalSearch, setStatus, setDraft, setValidity, setMenuOpen, setBlankOpen, setName, setKey, setStageBinding } = list
+  const { readOnly } = useOutletContext<AppShellOutletContext>()
+  const [params, setParams] = useSearchParams()
+  const state = parseListState(params)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [search, setSearch] = useState(state.search)
+  const settled = useDebounced(search, 300)
+  const list = useWorkflowList(state)
+  const attention = useAttentionCount()
 
-  const rows = useMemo(
-    () => filterWorkflows(workflows, { search: localSearch, status, draft, validity }),
-    [workflows, localSearch, status, draft, validity],
-  )
+  const update = (next: ReturnType<typeof parseListState>) => setParams(toListParams(next), { replace: true })
+
+  // The search box is typed into freely; the URL, and so the query, follows 300 ms after the last key.
+  useEffect(() => {
+    if (settled !== state.search) update(withFilter(state, { search: settled }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled])
+
+  const open = creating || dialogOpen
+  const close = () => {
+    setDialogOpen(false)
+    if (creating) navigate(base)
+  }
+
+  const rows = list.data?.items ?? []
+  const total = list.data?.pagination.totalCount ?? 0
+  const pages = pageCount(total, list.data?.pagination.limit)
+  const filtered = state.search !== '' || state.status !== 'all' || state.draft !== 'all' || state.needsAttention
 
   return (
     <div>
@@ -33,178 +59,128 @@ export default function WorkflowListPage() {
         title={t('list.title')}
         section={t('list.section')}
         subtitle={t('list.subtitle')}
-        actions={
-          <div className="relative">
-            <PrimaryButton disabled={readOnly} onClick={() => setMenuOpen(!menuOpen)}>{t('list.create')}</PrimaryButton>
-            {menuOpen ? (
-              <div role="menu" className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-aura-border bg-aura-surface py-1 shadow-lg">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="block w-full px-3 py-2 text-left text-sm hover:bg-aura-hover"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    setBlankOpen(true)
-                  }}
-                >
-                  {t('list.blank')}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="block w-full px-3 py-2 text-left text-sm hover:bg-aura-hover"
-                  onClick={() => navigate(`${base}/starters`)}
-                >
-                  {t('list.fromStarter')}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="block w-full px-3 py-2 text-left text-sm hover:bg-aura-hover"
-                  onClick={() => fileRef.current?.click()}
-                >
-                  {t('list.upload')}
-                </button>
-              </div>
-            ) : null}
-            <input
-              ref={fileRef}
-              aria-label={t('list.upload')}
-              type="file"
-              accept=".bpmn,.xml,text/xml"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                if (!file) return
-                void file.text().then((xml) => {
-                  const created = upload(file.name.replace(/\.(bpmn|xml)$/i, ''), xml)
-                  const open = (id: string) => {
-                    if (id) navigate(`${base}/${id}/editor`)
-                  }
-                  if (typeof created === 'string') open(created)
-                  else void created.then(open)
-                })
-              }}
-            />
-          </div>
-        }
+        actions={<PrimaryButton disabled={readOnly} onClick={() => setDialogOpen(true)}>{t('list.create')}</PrimaryButton>}
       />
-      <div className="mb-4 grid gap-3 md:grid-cols-4">
-        <TextInput label={t('list.search')} value={localSearch} onChange={setLocalSearch} placeholder={t('list.searchPlaceholder')} />
+      {readOnly ? <p className="mb-3 text-sm text-aura-muted">{t('list.readOnly')}</p> : null}
+
+      <div className="mb-3 grid gap-3 md:grid-cols-3">
+        <TextInput label={t('list.search')} value={search} onChange={setSearch} placeholder={t('list.searchPlaceholder')} />
         <SelectInput
           label={t('list.status')}
-          value={status}
-          onChange={setStatus}
+          value={state.status}
+          onChange={(value) => update(withFilter(state, { status: value as StatusFilter }))}
           options={[
             { value: 'all', label: t('list.status.all') },
-            { value: 'draft', label: t('list.status.draft') },
-            { value: 'published', label: t('list.status.published') },
+            { value: 'active', label: t('list.status.active') },
             { value: 'archived', label: t('list.status.archived') },
           ]}
         />
         <SelectInput
           label={t('list.draft')}
-          value={draft}
-          onChange={setDraft}
+          value={state.draft}
+          onChange={(value) => update(withFilter(state, { draft: value as DraftFilter }))}
           options={[
             { value: 'all', label: t('list.draft.any') },
             { value: 'yes', label: t('list.draft.yes') },
             { value: 'no', label: t('list.draft.no') },
           ]}
         />
-        <SelectInput
-          label={t('list.validity')}
-          value={validity}
-          onChange={setValidity}
-          options={[
-            { value: 'all', label: t('list.validity.any') },
-            { value: 'valid', label: t('list.validity.valid') },
-            { value: 'invalid', label: t('list.validity.invalid') },
-            { value: 'unknown', label: t('list.validity.unknown') },
-          ]}
-        />
       </div>
-      <div className="overflow-x-auto rounded-xl border border-aura-border bg-aura-surface">
-        <table className="w-full min-w-[920px] border-collapse text-left text-sm">
-          <thead className="text-xs uppercase tracking-wide text-aura-muted">
-            <tr>
-              {(['list.col.name', 'list.col.key', 'list.col.status', 'list.col.active', 'list.col.draft', 'list.col.validity', 'list.col.stage', 'list.col.publication', 'list.col.actions'] as const).map((heading) => (
-                <th key={heading} className="px-3 py-3 font-semibold">
-                  {t(heading)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          aria-pressed={state.needsAttention}
+          title={t('list.attentionHint')}
+          onClick={() => update(withFilter(state, { needsAttention: !state.needsAttention }))}
+          className={`rounded-full border px-3 py-1 text-xs font-medium ${state.needsAttention ? 'border-red-300 bg-red-50 text-red-800' : 'border-aura-border bg-aura-surface text-aura-muted hover:bg-aura-hover'}`}
+        >
+          {attention.data !== undefined ? t('list.attentionCount', { count: attention.data }) : t('list.attention')}
+        </button>
+      </div>
+
+      {list.isError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <p className="m-0">{t('list.loadFailed')}</p>
+          <div className="mt-2">
+            <SecondaryButton onClick={() => void list.refetch()}>{t('list.retry')}</SecondaryButton>
+          </div>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-[18px] border border-white/70 bg-aura-surface shadow-dash" aria-busy={list.isFetching}>
+          <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+            <thead className="text-xs uppercase tracking-wide text-aura-muted">
               <tr>
-                <td colSpan={9} className="px-3 py-8 text-center text-aura-muted">
-                  {t('list.empty')}
-                </td>
+                {(['list.col.name', 'list.col.key', 'list.col.status', 'list.col.draft', 'list.col.created', 'list.col.updated'] as const).map((heading) => (
+                  <th key={heading} className="px-3 py-3 font-semibold">
+                    {t(heading)}
+                  </th>
+                ))}
               </tr>
-            ) : (
-              rows.map((workflow) => (
-                <tr key={workflow.id} className="border-t border-aura-border">
-                  <td className="px-3 py-3 font-medium">
-                    <Link to={`${base}/${workflow.id}`} className="block text-aura-primary no-underline">
-                      {workflow.name}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-3 text-aura-muted">{workflow.key}</td>
-                  <td className="px-3 py-3">
-                    <Badge tone={statusTone(workflow.status)}>{workflow.status}</Badge>
-                  </td>
-                  <td className="px-3 py-3">{activeVersionLabel(workflow)}</td>
-                  <td className="px-3 py-3">{draftLabel(workflow)}</td>
-                  <td className="px-3 py-3">
-                    <Badge tone={statusTone(workflow.validity)}>{workflow.validity}</Badge>
-                  </td>
-                  <td className="px-3 py-3">{workflow.stageBinding}</td>
-                  <td className="px-3 py-3">{publicationLabel(workflow)}</td>
-                  <td className="px-3 py-3">
-                    <div className="flex gap-2">
-                      <SecondaryButton ariaLabel={t('list.cloneNamed', { name: workflow.name })} disabled={readOnly} onClick={() => cloneWorkflow(workflow.id)}>
-                        {t('list.clone')}
-                      </SecondaryButton>
-                      <SecondaryButton
-                        ariaLabel={t('list.archiveNamed', { name: workflow.name })}
-                        disabled={readOnly || workflow.status === 'archived'}
-                        onClick={() => archiveWorkflow(workflow.id)}
-                      >
-                        {t('list.archive')}
-                      </SecondaryButton>
-                    </div>
+            </thead>
+            <tbody>
+              {list.isPending ? (
+                <tr>
+                  <td colSpan={6} className="px-3 py-8 text-center text-aura-muted">
+                    {t('list.loading')}
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-      {blankOpen ? (
-        <Dialog title={t('list.blank')} onClose={() => setBlankOpen(false)}>
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const created = createBlank({ name, key, stageBinding })
-              const open = (id: string) => {
-                if (id) navigate(`${base}/${id}/editor`)
-              }
-              if (typeof created === 'string') open(created)
-              else void created.then(open)
-            }}
-          >
-            <TextInput label={t('list.field.name')} value={name} onChange={setName} />
-            <TextInput label={t('list.field.key')} value={key} onChange={setKey} />
-            <TextInput label={t('list.field.stage')} value={stageBinding} onChange={setStageBinding} />
-            <div className="flex justify-end gap-2">
-              <SecondaryButton onClick={() => setBlankOpen(false)}>{t('list.cancel')}</SecondaryButton>
-              <PrimaryButton type="submit">{t('list.submit')}</PrimaryButton>
-            </div>
-          </form>
-        </Dialog>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-3 py-8 text-center text-aura-muted">
+                    {filtered ? t('list.emptyFiltered') : t('list.empty')}
+                  </td>
+                </tr>
+              ) : (
+                rows.map((workflow) => <Row key={workflow.id} workflow={workflow} base={base} />)
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {list.data ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-aura-muted">
+          <span>{t('list.total', { count: total })}</span>
+          <div className="flex items-center gap-2">
+            <SecondaryButton disabled={state.page <= 1} onClick={() => update({ ...state, page: state.page - 1 })}>
+              {t('list.prev')}
+            </SecondaryButton>
+            <span>{t('list.page', { page: state.page, pages })}</span>
+            <SecondaryButton disabled={state.page >= pages} onClick={() => update({ ...state, page: state.page + 1 })}>
+              {t('list.next')}
+            </SecondaryButton>
+          </div>
+        </div>
       ) : null}
+
+      {open ? <NewWorkflowDialog starterId={params.get('starter') ?? ''} onClose={close} onCreated={(id) => navigate(`${base}/${id}/edit`)} /> : null}
     </div>
+  )
+}
+
+function Row({ workflow, base }: { workflow: WorkflowSummary; base: string }) {
+  const t = useT(APP_ID)
+  const status = derivedStatus(workflow)
+  return (
+    <tr className="border-t border-aura-border hover:bg-aura-hover">
+      <td className="px-3 py-3 font-medium">
+        <Link to={`${base}/${workflow.id}`} className="block text-aura-ink no-underline">
+          {workflow.name}
+        </Link>
+      </td>
+      <td className="px-3 py-3 text-aura-muted">{workflow.key}</td>
+      <td className="px-3 py-3">
+        {status.kind === 'published' ? (
+          <Badge tone="green">{t('list.chip.published', { version: status.versionNumber })}</Badge>
+        ) : status.kind === 'draft' ? (
+          <Badge tone="amber">{t('list.chip.draft')}</Badge>
+        ) : (
+          <Badge tone="neutral">{t('list.chip.archived')}</Badge>
+        )}
+      </td>
+      <td className="px-3 py-3">{workflow.hasDraft ? t('list.draftInProgress') : t('list.noDraft')}</td>
+      <td className="px-3 py-3">{day(workflow.createdAt)}</td>
+      <td className="px-3 py-3">{day(workflow.updatedAt)}</td>
+    </tr>
   )
 }

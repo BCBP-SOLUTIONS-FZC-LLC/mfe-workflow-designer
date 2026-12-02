@@ -1,209 +1,247 @@
-import { useEffect, useRef } from 'react'
-import { Link, useLocation, useOutletContext, useParams } from 'react-router-dom'
-import { useBeforeAuthRedirect, useRouteTemplate, useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
+// D3, the editor (LLD §7.3 to §7.6, spec D3): the draft on a modeler limited to the service's allow-list, live validation in a
+// problems panel and as badges, autosave with the draft's lock token, and publish and discard. This page is the composition:
+// the engine is `useDraftEditor`, the canvas is a lazy chunk, and nothing here keeps a catalogue or a secret.
+import { lazy, Suspense, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
+import { useRouteTemplate, useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
+import { workflowBase } from '../../application/queries/paths'
+import { exportFileName } from '../../application/queries/versions'
 import { APP_ID } from '../../shared/constants/app'
-import { Badge, PrimaryButton, statusTone } from '../components/ui'
-import { PALETTE_ITEMS, placePaletteItem, renameDiagramElement, reviewDiagram, syncDiagramNodes, type PaletteId } from '../../application/use-cases/editDiagram'
-import { editingVersion, workflowBase } from '../../application/queries/query'
-import { BpmnCanvas, type BpmnCanvasHandle } from '../features/editor/BpmnCanvas'
-import { PropertiesPanel } from '../features/editor/PropertiesPanel'
-import { useEditorUi } from '../state/studioUi'
-import type { AppShellOutletContext } from '../../app/layouts/appShellContext'
-import { useWorkflow, useWorkflows } from '../../app/providers/WorkflowProvider'
+import { PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
+import { failureText } from '../features/detail/failure'
+import { useStartDraft, useWorkflow } from '../features/detail/queries'
+import type { ElementView } from '../../domain/entities/element'
+import type { CanvasHandle } from '../features/editor/DiagramCanvas'
+import { ConflictDialog, DiscardDialog, DivergenceDialog } from '../features/editor/EditorDialogs'
+import AddElementBar from '../features/editor/AddElementBar'
+import ProblemsPanel from '../features/editor/ProblemsPanel'
+import PropertiesPanel from '../features/editor/PropertiesPanel'
+import { useAllowedElements, useDraft, useLossyContent } from '../features/editor/queries'
+import { useDraftEditor, type SaveState } from '../features/editor/useDraftEditor'
+import { useDependencies } from '../state/dependencies'
+import type { AppShellOutletContext } from '../state/outletContext'
+
+// The modeler is its own chunk (LLD §12.1): the list and the detail never load it.
+const DiagramCanvas = lazy(() => import('../features/editor/DiagramCanvas'))
 
 export default function EditorPage() {
-  useRouteTemplate('/t/:slug/workflows/:workflowId/editor')
-  const { workflowId } = useParams()
-  const workflow = useWorkflow(workflowId)
-  const location = useLocation()
-  const base = workflowBase(location.pathname)
-  const { userLabel, readOnly } = useOutletContext<AppShellOutletContext>()
+  useRouteTemplate('/t/:slug/workflows/:workflowId/edit')
   const t = useT(APP_ID)
-  const editingLocked = Boolean(workflow?.lockedBy) || readOnly
-  const api = useWorkflows()
-  const version = workflow ? editingVersion(workflow) : null
-  const generation = workflow ? (api.reloadGeneration[workflow.id] ?? 0) : 0
-  const stored = useEditorUi()
-  const synced = Boolean(workflow && stored.seenId === workflow.id && stored.seenGeneration === generation)
-  const xml = synced ? stored.xml : (version?.xml ?? '')
-  const nodes = synced || !version?.nodes ? stored.nodes : version.nodes
-  const selectedId = synced ? stored.selectedId : null
-  const saveLabel = synced ? stored.saveLabel : 'editor.saved'
-  const baseline = synced ? stored.baseline : JSON.stringify({ xml: version?.xml ?? '', nodes: version?.nodes ?? [] })
-  if (workflow && !synced) {
-    const nextXml = version?.xml ?? ''
-    const nextNodes = version?.nodes ?? []
-    stored.replaceDraft({
-      seenId: workflow.id,
-      seenGeneration: generation,
-      xml: nextXml,
-      nodes: nextNodes,
-      selectedId: null,
-      saveLabel: 'editor.saved',
-      baseline: JSON.stringify({ xml: nextXml, nodes: nextNodes }),
-    })
-  }
-  const canvasRef = useRef<BpmnCanvasHandle>(null)
-  const saveDraft = api.saveDraft
+  const { workflowId = '' } = useParams()
+  const location = useLocation()
+  const listBase = workflowBase(location.pathname)
+  const base = `${listBase}/${workflowId}`
+  const { readProblem } = useDependencies()
+  const [reload, setReload] = useState(0)
+  const workflow = useWorkflow(workflowId)
+  const draft = useDraft(workflowId, reload)
+  const allowed = useAllowedElements()
+  const lossy = useLossyContent(draft.data?.bpmnXml)
 
-  useBeforeAuthRedirect(() => {
-    if (!workflow || editingLocked) return
-    const draft = useEditorUi.getState()
-    if (draft.seenId === workflow.id) api.keepDraft(workflow.id, draft.xml, draft.nodes)
-    else api.keepDraft(workflow.id, xml, nodes)
-  })
-
-  useEffect(() => {
-    if (!workflow || editingLocked) return
-    const serial = JSON.stringify({ xml, nodes })
-    if (serial === baseline) return
-    const timer = window.setTimeout(() => {
-      saveDraft(workflow.id, xml, nodes)
-      useEditorUi.setState({ baseline: serial, saveLabel: 'editor.autosaved' })
-    }, 300)
-    return () => window.clearTimeout(timer)
-  }, [baseline, editingLocked, nodes, saveDraft, workflow, xml])
-
-  const review = reviewDiagram(xml, nodes, api.secrets())
-  const issues = review.issues
-  const selected = nodes.find((node) => node.id === selectedId) ?? null
-  const clean = review.clean
-  const record = workflow ? editingVersion(workflow) : null
-
-  function updateXml(next: string) {
-    useEditorUi.setState((ui) => ({ xml: next, nodes: syncDiagramNodes(next, ui.nodes) }))
-  }
-
-  function add(item: PaletteId) {
-    if (!workflow || editingLocked) return
-    if (item === 'lane') {
-      if (canvasRef.current?.addLane()) return
-      updateXml(placePaletteItem(xml, 'lane'))
-      return
-    }
-    if (canvasRef.current?.append(item)) return
-    updateXml(placePaletteItem(xml, item))
-  }
-
-  if (!workflow || !version) return <p>{t('editor.missing')}</p>
-
-  return (
-    <div>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="m-0 text-xs uppercase tracking-wide text-aura-muted">
-            <Link to={`${base}/${workflow.id}`} className="text-aura-primary no-underline">
-              {t('editor.back')}
-            </Link>
-          </p>
-          <h1 className="m-0 mt-1 text-xl font-semibold">{workflow.name}</h1>
-          <p className="mt-1 text-sm text-aura-muted">
-            {t('editor.record', { version: record?.recordVersion ?? version.recordVersion })}
-            {workflow.conflictArmed ? ` · ${t('editor.serverRecord', { version: workflow.serverRecordVersion })}` : ''}
-            {' · '}
-            {t(saveLabel)}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge tone={statusTone(workflow.validity)}>{workflow.validity}</Badge>
-          <PrimaryButton
-            disabled={editingLocked || issues.length > 0}
-            onClick={() => {
-              useEditorUi.setState({ baseline: JSON.stringify({ xml, nodes }) })
-              api.publish(workflow.id, xml, nodes, userLabel)
-            }}
-          >
-            {t('editor.publish')}
-          </PrimaryButton>
+  if (draft.isError) {
+    const problem = readProblem(draft.error)
+    return problem?.code === 'DRAFT_NOT_FOUND' || problem?.status === 404 ? <NoDraft workflowId={workflowId} base={base} onStarted={() => setReload((n) => n + 1)} activeNumber={workflow.data?.activeVersionNumber} /> : (
+      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <p className="m-0">{t('editor.loadFailed')}</p>
+        <div className="mt-2 flex gap-2">
+          <SecondaryButton onClick={() => void draft.refetch()}>{t('editor.retry')}</SecondaryButton>
+          <Link to={base} className="rounded-lg border border-aura-border bg-aura-surface px-3 py-2 text-sm font-medium text-aura-text no-underline hover:bg-aura-hover">{t('editor.back')}</Link>
         </div>
       </div>
+    )
+  }
+  if (!draft.data || !workflow.data || lossy.data === undefined) return <p className="text-sm text-aura-muted" aria-busy>{t('editor.loading')}</p>
 
-      {workflow.lockedBy ? (
-        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-          {t('editor.locked', { name: workflow.lockedBy })}
-        </p>
-      ) : null}
-      {readOnly && !workflow.lockedBy ? (
-        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-          {t('editor.readOnly')}
-        </p>
-      ) : null}
+  return (
+    <Workspace
+      key={`${workflowId}-${reload}`}
+      workflowId={workflowId}
+      base={base}
+      listBase={listBase}
+      draft={draft.data}
+      name={workflow.data.name}
+      description={workflow.data.description}
+      workflowKey={workflow.data.key}
+      activeVersionId={workflow.data.activeVersionId}
+      lossy={lossy.data}
+      allowed={allowed.data}
+      allowedFailed={allowed.isError}
+      retryAllowed={() => void allowed.refetch()}
+      onReload={() => setReload((n) => n + 1)}
+    />
+  )
+}
 
-      {api.conflictWorkflowId === workflow.id ? (
-        <div role="alertdialog" aria-label={t('editor.conflictLabel')} className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-3 text-sm text-red-900">
-          <p className="m-0">{t('editor.conflict')}</p>
-          <button type="button" className="mt-2 rounded-lg bg-aura-primary px-3 py-2 text-white" onClick={() => api.reload(workflow.id)}>
-            {t('editor.reload')}
-          </button>
-        </div>
-      ) : null}
-
-      <div className="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <div>
-          <div className="mb-3 flex flex-wrap gap-1 rounded-xl border border-aura-border bg-aura-surface p-2">
-            {PALETTE_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                disabled={editingLocked}
-                className="rounded-md px-2 py-1.5 text-left text-sm text-aura-text hover:bg-aura-hover disabled:opacity-50"
-                onClick={() => add(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-          <BpmnCanvas
-            ref={canvasRef}
-            xml={xml}
-            issues={issues}
-            reloadKey={generation}
-            onSelect={(element) => useEditorUi.setState({ selectedId: element?.id ?? null })}
-            onXml={updateXml}
-          />
-          <ul className="mt-3 list-disc pl-5 text-sm text-red-700">
-            {issues.map((issue) => (
-              <li key={`${issue.elementId}-${issue.message}`}>
-                <button type="button" className="text-left text-red-700" onClick={() => useEditorUi.setState({ selectedId: issue.elementId })}>
-                  {issue.message}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs text-aura-muted">
-            {clean ? t('editor.clean') : t('editor.dirty')}
-          </p>
-        </div>
-        <aside className="max-h-[640px] overflow-auto rounded-xl border border-aura-border bg-aura-surface p-3">
-          <h2 className="m-0 mb-3 text-xs font-semibold uppercase tracking-wide text-aura-muted">{t('editor.properties')}</h2>
-          <fieldset disabled={editingLocked} className="m-0 min-w-0 border-0 p-0">
-            <PropertiesPanel
-              node={selected}
-              modules={api.modules}
-              credential={selected ? api.credential(workflow.id, selected.id) : null}
-              onChange={(patch) => {
-                if (!selected) return
-                if (patch.name !== undefined && patch.name !== selected.name) {
-                  const renamed = canvasRef.current?.rename(selected.id, patch.name) ?? false
-                  if (!renamed) {
-                    useEditorUi.setState((ui) => ({ xml: renameDiagramElement(ui.xml, selected.id, patch.name ?? '') }))
-                  }
-                }
-                useEditorUi.setState((ui) => ({
-                  nodes: ui.nodes.map((node) => (node.id === selected.id ? { ...node, ...patch } : node)),
-                }))
-              }}
-              onCredential={(vaultRef, secret) => {
-                if (!selected) return
-                useEditorUi.setState((ui) => ({
-                  nodes: ui.nodes.map((node) => (node.id === selected.id ? { ...node, credentialRef: vaultRef } : node)),
-                }))
-                api.setCredential(workflow.id, selected.id, vaultRef, secret)
-              }}
-            />
-          </fieldset>
-        </aside>
+function NoDraft({ workflowId, base, activeNumber, onStarted }: { workflowId: string; base: string; activeNumber: number | undefined; onStarted: () => void }) {
+  const t = useT(APP_ID)
+  const { readProblem } = useDependencies()
+  const { readOnly } = useOutletContext<AppShellOutletContext>()
+  const start = useStartDraft(workflowId)
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <div className="rounded-[18px] border border-white/70 bg-aura-surface shadow-dash p-4 text-sm">
+      <p className="mt-0">{t('editor.noDraft')}</p>
+      {error ? <p role="alert" className="text-aura-danger">{error}</p> : null}
+      <div className="flex gap-2">
+        {!readOnly && activeNumber !== undefined ? (
+          <PrimaryButton disabled={start.isPending} onClick={() => start.mutate(undefined, { onSuccess: onStarted, onError: (e) => setError(failureText(readProblem(e), t)) })}>
+            {t('editor.startFrom', { version: activeNumber })}
+          </PrimaryButton>
+        ) : null}
+        <Link to={base} className="rounded-lg border border-aura-border bg-aura-surface px-3 py-2 text-sm font-medium text-aura-text no-underline hover:bg-aura-hover">{t('editor.back')}</Link>
       </div>
     </div>
   )
+}
+
+type WorkspaceProps = {
+  workflowId: string
+  base: string
+  listBase: string
+  draft: NonNullable<ReturnType<typeof useDraft>['data']>
+  name: string
+  description: string
+  workflowKey: string
+  activeVersionId: string | undefined
+  lossy: string[]
+  allowed: string[] | undefined
+  allowedFailed: boolean
+  retryAllowed: () => void
+  onReload: () => void
+}
+
+function Workspace(props: WorkspaceProps) {
+  const t = useT(APP_ID)
+  const navigate = useNavigate()
+  const { readOnly } = useOutletContext<AppShellOutletContext>()
+  const canvas = useRef<CanvasHandle>(null)
+  const [selection, setSelection] = useState<ElementView | null>(null)
+  const [canvasError, setCanvasError] = useState<string | null>(null)
+  const [name, setName] = useState(props.name)
+  const [description, setDescription] = useState(props.description)
+  const [discarding, setDiscarding] = useState(false)
+  const blocked = props.lossy.length > 0 || canvasError !== null
+  const editable = !readOnly && !blocked && !props.allowedFailed && props.allowed !== undefined
+
+  const done = (notice: string) => navigate(props.base, { state: { notice } })
+  const editor = useDraftEditor({
+    workflowId: props.workflowId,
+    draft: props.draft,
+    name: props.name,
+    description: props.description,
+    activeVersionId: props.activeVersionId,
+    blocked,
+    fileName: exportFileName(props.workflowKey, { status: 'DRAFT' }),
+    handlers: {
+      onPublished: (result) => done(t('editor.published', { version: result.versionNumber })),
+      onDiscarded: () => done(t('editor.discarded')),
+      onVersionTaken: () => done(t('editor.alreadyPublished')),
+      onReload: props.onReload,
+    },
+  })
+
+  const status: Record<SaveState, string> = {
+    saved: t('editor.save.saved'),
+    dirty: t('editor.save.dirty'),
+    saving: t('editor.save.saving'),
+    failed: t('editor.save.failed'),
+    conflict: t('editor.save.conflict'),
+    invalid: t('editor.save.invalid'),
+    blocked: t('editor.save.blocked'),
+  }
+  const saveState: SaveState = blocked ? 'blocked' : editor.saveState
+
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-[16rem] flex-1">
+          <Link to={props.base} className="mb-2 inline-block text-sm text-aura-ink no-underline">{t('editor.back')}</Link>
+          <h1 className="mb-2 mt-0 text-xl font-semibold">{t('editor.title', { name: props.name })}</h1>
+          <div className="grid gap-2 md:grid-cols-2">
+            <TextInput label={t('editor.name')} value={name} onChange={(v) => { setName(v); editor.setMeta({ name: v }) }} />
+            <TextInput label={t('editor.description')} value={description} onChange={(v) => { setDescription(v); editor.setMeta({ description: v }) }} />
+          </div>
+          <p className="mb-0 mt-1 text-xs text-aura-muted">{t('editor.metaNote')}</p>
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <p role="status" aria-live="polite" className="m-0 text-sm text-aura-muted">{status[saveState]}</p>
+          {saveState === 'failed' || saveState === 'invalid' ? (
+            <SecondaryButton onClick={editor.retry}>{t('editor.save.retry')}</SecondaryButton>
+          ) : null}
+          {!readOnly ? (
+            <div className="flex gap-2">
+              <SecondaryButton onClick={() => setDiscarding(true)}>{t('editor.discard')}</SecondaryButton>
+              <PrimaryButton disabled={!editor.canPublish || editor.publishing || !editable} onClick={() => void editor.publish()}>{t('editor.publish')}</PrimaryButton>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {props.lossy.length > 0 ? (
+        <div role="alert" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="m-0 font-medium">{t('editor.lossy.title')}</p>
+          <p className="mb-0 mt-1">{t('editor.lossy.body')}</p>
+          <ul className="mb-0 mt-1 list-disc pl-5 text-xs">{props.lossy.map((w, i) => <li key={`${w}-${i}`}>{w}</li>)}</ul>
+        </div>
+      ) : null}
+      {canvasError ? <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{t('editor.canvasFailed')}</p> : null}
+      {props.allowedFailed ? (
+        <div role="alert" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="m-0">{t('editor.allowedFailed')}</p>
+          <div className="mt-2"><SecondaryButton onClick={props.retryAllowed}>{t('editor.retry')}</SecondaryButton></div>
+        </div>
+      ) : null}
+      {editor.publishError ? <PublishError code={editor.publishError.code} status={editor.publishError.status} /> : null}
+
+      <div className="grid gap-3 lg:grid-cols-[1fr_20rem]">
+        <div>
+          {props.allowed === undefined && !props.allowedFailed ? (
+            <p className="text-sm text-aura-muted" aria-busy>{t('editor.loading')}</p>
+          ) : (
+            <>
+              <AddElementBar allowed={props.allowed ?? []} disabled={!editable} onAdd={(id) => canvas.current?.add(id)} />
+            <Suspense fallback={<p className="text-sm text-aura-muted" aria-busy>{t('editor.loading')}</p>}>
+              <DiagramCanvas
+                ref={canvas}
+                xml={props.draft.bpmnXml}
+                issues={editor.issues}
+                allowed={props.allowed ?? []}
+                readOnly={!editable}
+                onXml={editor.onXml}
+                onSelect={setSelection}
+                onReady={(error) => setCanvasError(error ?? null)}
+              />
+            </Suspense>
+            </>
+          )}
+          <p className="mb-0 mt-2 text-xs text-aura-muted">
+            {t('editor.textAlternative')} <Link to={`${props.base}/nodes`} className="text-aura-ink underline">{t('editor.textAlternativeLink')}</Link>
+          </p>
+        </div>
+        <div className="flex flex-col gap-3">
+          <ProblemsPanel issues={editor.issues} validating={editor.validating} failed={editor.validateFailed} onSelect={(id) => canvas.current?.select(id)} />
+          <PropertiesPanel view={selection} readOnly={!editable} listBase={props.listBase} onPatch={(id, patch) => canvas.current?.update(id, patch)} />
+        </div>
+      </div>
+
+      {editor.conflict ? <ConflictDialog onReload={editor.reloadTheirs} onDownload={editor.downloadMine} /> : null}
+      {editor.divergence ? <DivergenceDialog diff={editor.divergence.diff} busy={editor.publishing} onConfirm={() => void editor.confirmDivergence()} onCancel={editor.cancelDivergence} /> : null}
+      {discarding ? <DiscardDialog onConfirm={() => void editor.discard()} onCancel={() => setDiscarding(false)} /> : null}
+    </div>
+  )
+}
+
+function PublishError({ code, status }: { code: string; status: number }) {
+  const t = useT(APP_ID)
+  const text =
+    code === 'NOT_SAVED'
+      ? t('editor.publishErr.notSaved')
+      : code === 'BPMN_VALIDATION_FAILED' || code === 'ASSIGNEE_INELIGIBLE'
+        ? code === 'ASSIGNEE_INELIGIBLE'
+          ? t('editor.publishErr.ineligible')
+          : t('editor.publishErr.validation')
+        : status === 0 || status === 503
+          ? t('editor.publishErr.unavailable')
+          : t('editor.publishErr.generic', { code: code || String(status) })
+  return <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{text}</p>
 }

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect } from '@rstest/core'
 import { cleanup } from '@testing-library/react'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { resetStudioUi } from '../src/presentation/state/studioUi'
 import { startPlatform } from './fixtures/platform'
 
 expect.extend(jestDomMatchers)
@@ -18,5 +17,4 @@ afterEach(() => {
   localStorage.clear()
   sessionStorage.clear()
   document.documentElement.removeAttribute('data-theme')
-  resetStudioUi()
 })

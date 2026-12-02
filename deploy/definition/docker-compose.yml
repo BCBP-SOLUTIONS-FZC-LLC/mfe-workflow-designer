@@ -1,4 +1,4 @@
-# Local Definition Service 0.2.0 (image sha-a206963 until the tag exists).
+# Local Definition Service (image :latest, 0.4.0 when checked) with the real iam-catalog-admin (sha-5db53b6).
 # The image is linux/amd64. On Apple Silicon, Docker runs it with emulation.
 # Order: database and Valkey, then migrate, then the server. The server does not migrate on start.
 services:
@@ -20,13 +20,18 @@ services:
     image: valkey/valkey:8-alpine
 
   catalog:
-    image: node:22-alpine
-    command: ['node', '/mock/catalog-mock.mjs']
-    volumes:
-      - ./catalog-mock.mjs:/mock/catalog-mock.mjs:ro
+    image: ghcr.io/bcbp-solutions-fzc-llc/iam-catalog-admin:sha-5db53b6
+    platform: linux/amd64
+    environment:
+      VALKEY_URL: redis://valkey:6379
+      APP_ENV: dev
+      DATABASE_URL: postgres://workflow_migrator:workflow_migrator@postgres:5432/catalog?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   migrate:
-    image: ghcr.io/bcbp-solutions-fzc-llc/workflow-definition-service:sha-a206963
+    image: ghcr.io/bcbp-solutions-fzc-llc/workflow-definition-service:latest
     platform: linux/amd64
     command: ['migrate']
     depends_on:
@@ -36,20 +41,31 @@ services:
       MIGRATION_DATABASE_URL: postgres://workflow_migrator:workflow_migrator@postgres:5432/workflow?sslmode=disable
       SYSTEM_DATABASE_URL: postgres://workflow_migrator:workflow_migrator@postgres:5432/workflow?sslmode=disable
       DATABASE_URL: postgres://workflow_app:workflow_app@postgres:5432/workflow?sslmode=disable
+      APP_ENV: dev
+    restart: 'no'
+
+  # Dev only: the 0.4.0 migration does not grant the app role its table rights, so the server gets
+  # "permission denied for table workflow" without this. Remove once the Workflow team fixes the migration.
+  grants:
+    image: postgres:18-alpine
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    entrypoint: ['psql', 'postgres://workflow_migrator:workflow_migrator@postgres:5432/workflow', '-c', 'GRANT USAGE ON SCHEMA public TO workflow_app; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO workflow_app; GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO workflow_app;']
     restart: 'no'
 
   definition:
-    image: ghcr.io/bcbp-solutions-fzc-llc/workflow-definition-service:sha-a206963
+    image: ghcr.io/bcbp-solutions-fzc-llc/workflow-definition-service:latest
     platform: linux/amd64
     depends_on:
-      migrate:
+      grants:
         condition: service_completed_successfully
       valkey:
         condition: service_started
       catalog:
         condition: service_started
     ports:
-      - '8080:8080'
+      - '8090:8080'  # 8080 is taken by web-shell's Keycloak
     environment:
       MIGRATION_DATABASE_URL: postgres://workflow_migrator:workflow_migrator@postgres:5432/workflow?sslmode=disable
       SYSTEM_DATABASE_URL: postgres://workflow_migrator:workflow_migrator@postgres:5432/workflow?sslmode=disable

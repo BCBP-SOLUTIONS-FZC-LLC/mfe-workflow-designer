@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useFocusTrap } from '../../shared/hooks/useFocusTrap'
+import { input as fieldClass } from './styles'
 
-const fieldClass =
-  'w-full rounded-md border border-aura-border bg-aura-input px-3 py-2 text-sm text-aura-text outline-none focus:border-aura-secondary/50 focus:ring-2 focus:ring-aura-secondary/15'
 
 export function PageHeader({
   title,
@@ -37,10 +38,10 @@ export function PageHeader({
 
 export function Panel({ title, children, actions, className = '' }: { title?: string; children: ReactNode; actions?: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-aura-border bg-aura-surface p-4 shadow-sm ${className}`}>
+    <section className={`rounded-[18px] border border-white/70 bg-aura-surface p-5 shadow-dash ${className}`}>
       {title || actions ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title ? <h2 className="m-0 text-sm font-semibold text-aura-text">{title}</h2> : <span />}
+          {title ? <h2 className="m-0 text-base font-bold text-aura-text">{title}</h2> : <span />}
           {actions}
         </div>
       ) : null}
@@ -82,7 +83,7 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className="rounded-lg bg-aura-primary px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+      className="rounded-lg bg-aura-primary px-4 py-2 text-sm font-semibold text-white shadow-login-btn hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {children}
     </button>
@@ -157,20 +158,39 @@ export function SelectInput({
   )
 }
 
-export function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose}>
+/**
+ * A modal dialog: drawn in the document body, with everything else on the page inert while it is open (so it is out of the
+ * tab order and the accessibility tree, as `aria-modal` promises), focus kept inside and returned on close.
+ */
+export function Dialog({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const layer = useRef<HTMLDivElement>(null)
+  // Declared before the focus trap on purpose: cleanups run in this order, so the page is live again before focus goes back to it.
+  useEffect(() => {
+    const mine = layer.current
+    const others = [...document.body.children].filter((node): node is HTMLElement => node instanceof HTMLElement && node !== mine && !node.hasAttribute('inert'))
+    for (const node of others) node.setAttribute('inert', '')
+    return () => {
+      for (const node of others) node.removeAttribute('inert')
+    }
+  }, [])
+  useFocusTrap(ref, onClose)
+  return createPortal(
+    <div ref={layer} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose}>
       <div
+        ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-md rounded-xl border border-aura-border bg-aura-surface p-4 shadow-lg"
+        tabIndex={-1}
+        className={`max-h-[90dvh] w-full ${wide ? 'max-w-4xl' : 'max-w-md'} overflow-y-auto rounded-[18px] border border-aura-border bg-aura-surface p-5 text-aura-text shadow-lg`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <h2 className="m-0 text-base font-semibold text-aura-text">{title}</h2>
         <div className="mt-3">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

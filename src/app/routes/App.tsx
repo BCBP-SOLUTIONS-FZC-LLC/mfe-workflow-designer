@@ -1,22 +1,23 @@
-import { useCallback } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useInRouterContext } from 'react-router-dom'
 import { slugFromPath } from '@bcbp-solutions-fzc-llc/frontend-sdk/auth'
 import { tryGetConfig } from '@bcbp-solutions-fzc-llc/frontend-sdk/config'
-import { useCurrentUser, useRouteTemplate, useSignOut } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
-import { goToSignIn } from '../../infrastructure/auth/signIn'
+import { useCurrentUser, useRouteTemplate } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 import AppShellLayout from '../layouts/AppShellLayout'
+import ConnectorCredentialsPage from '../../presentation/pages/ConnectorCredentialsPage'
 import EditorPage from '../../presentation/pages/EditorPage'
+import ModuleDetailPage from '../../presentation/pages/ModuleDetailPage'
+import ModuleEditorPage from '../../presentation/pages/ModuleEditorPage'
 import ModuleLibraryPage from '../../presentation/pages/ModuleLibraryPage'
 import StarterGalleryPage from '../../presentation/pages/StarterGalleryPage'
 import WorkflowDetailLayout, {
   DiffTab,
   NodesTab,
   OverviewTab,
-  UsageTab,
+  UsageRedirect,
   VersionsTab,
 } from '../../presentation/pages/WorkflowDetailPage'
 import WorkflowListPage from '../../presentation/pages/WorkflowListPage'
-import { WorkflowProvider } from '../providers/WorkflowProvider'
+import DefinitionProviders from '../providers/DefinitionProviders'
 import '../configuration/i18n'
 import '../../index.css'
 
@@ -35,36 +36,37 @@ export function workspaceBasename(pathname: string): string {
 function WorkflowRoutes({ userLabel, onLogout }: WorkflowAppProps) {
   useRouteTemplate('/t/:slug/workflows')
   return (
-    <WorkflowProvider>
+    <DefinitionProviders>
       <Routes>
         <Route element={<AppShellLayout userLabel={userLabel} onLogout={onLogout} />}>
           <Route index element={<WorkflowListPage />} />
+          <Route path="new" element={<WorkflowListPage creating />} />
           <Route path="modules" element={<ModuleLibraryPage />} />
+          <Route path="modules/:moduleId" element={<ModuleDetailPage />} />
+          <Route path="modules/:moduleId/edit" element={<ModuleEditorPage />} />
           <Route path="starters" element={<StarterGalleryPage />} />
+          <Route path="connectors" element={<ConnectorCredentialsPage />} />
           <Route path=":workflowId" element={<WorkflowDetailLayout />}>
             <Route index element={<OverviewTab />} />
             <Route path="versions" element={<VersionsTab />} />
             <Route path="diff" element={<DiffTab />} />
             <Route path="nodes" element={<NodesTab />} />
-            <Route path="usage" element={<UsageTab />} />
+            <Route path="usage" element={<UsageRedirect />} />
           </Route>
-          <Route path=":workflowId/editor" element={<EditorPage />} />
+          <Route path=":workflowId/edit" element={<EditorPage />} />
+          <Route path=":workflowId/editor" element={<Navigate to="../edit" relative="path" replace />} />
           <Route path="*" element={<Navigate to=".." relative="route" replace />} />
         </Route>
       </Routes>
-    </WorkflowProvider>
+    </DefinitionProviders>
   )
 }
 
 export default function App(props: WorkflowAppProps) {
   const user = useCurrentUser()
-  const signOut = useSignOut()
-  const sdkLogout = useCallback(() => {
-    signOut().catch(goToSignIn)
-  }, [signOut])
   const resolved = {
     userLabel: props.userLabel ?? user?.email ?? user?.name,
-    onLogout: props.onLogout ?? sdkLogout,
+    onLogout: props.onLogout,
   }
 
   if (useInRouterContext()) return <WorkflowRoutes {...resolved} />

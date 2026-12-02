@@ -34,7 +34,9 @@ On Windows PowerShell, set the token with `$env:NODE_AUTH_TOKEN = (gh auth token
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint, including the platform SDK rules |
 | `npm test` | Rstest once. See [test/README.md](test/README.md) |
-| `npm run test:coverage` | The same suite with coverage. There is no percentage gate |
+| `npm run test:ci` | Coverage and the gate: 80% overall, 95% per domain file |
+| `npm run arch-lint` | Layer rules (dependency-cruiser) |
+| `npm run test:browser` | Playwright with axe; needs a real browser |
 | `npm run build` | `tsc`, both bundles, and `dist/remote-manifest-entry.json` |
 | `npm run preview` | Preview the production build |
 | `npm run hooks:install` | Copy `.githooks/pre-commit` into `.git/hooks` |
@@ -46,54 +48,51 @@ Local ports used with the shell: shell **5001**, dashboard **5002**, tenders **5
 ## Project layout
 
 ```
-src/app/            composition root: bootstrap, routes, layout, catalogue provider
-src/presentation/   pages, editor, client UI store, components, theme
-src/application/    reducer, queries, use cases
-src/domain/         entities, BPMN and publish rules, StudioRepository port
-src/infrastructure/ SDK storage, runtime config, telemetry
-src/shared/         app id and catalog lookup for non-components
-test/               Rstest setup, fixtures, unit tests, screen journeys
-docs/               ADRs, pipeline, observability inventory
+src/app/            composition root: bootstrap, routes, layout, providers, styles, locales
+src/presentation/   pages, features (editor, viewer, detail, modules, starters, connectors), components
+src/application/    queries and use cases
+src/domain/         entities, rules, ports, vocabulary (imports nothing)
+src/infrastructure/ api adapters, bpmn model, telemetry, theme storage
+src/shared/         hooks, download, app id
+test/               unit, e2e screens, contract, browser, fixtures (see test/README.md)
+docs/               LLD, ADRs, pipeline, observability, BPMN guide
 .githooks/          pre-commit source
 ```
 
-Presentation does not import `domain/`. Application does not import `app/`. Domain does not import React, the SDK runtime, or storage.
+Domain imports nothing. Presentation imports domain, application and shared only, and reaches infrastructure through the `Dependencies` context. bpmn-js, bpmn-moddle and diagram-js live only in `presentation/features/{editor,viewer}` and `infrastructure/bpmn`. `npm run arch-lint` and `test/unit/architecture` enforce this.
 
 ## Extending the studio
 
 ### Adding a screen
 
-1. Add the page under `src/presentation/pages/` and a route in `src/app/routes/App.tsx`.
-2. Call `useRouteTemplate` with the shell template (`/t/:slug/workflows/...`).
-3. Read catalogue data from `useWorkflows`. Read filters and other UI from `src/presentation/state/studioUi.ts`.
-4. Take words from `useT`. Add keys to `src/app/configuration/locales/en.json`. Double apostrophes inside ICU text.
-5. Cover the path in `test/e2e/app-flows.test.tsx`.
-6. A new public path is a contract change. Update the routes table in `README.md` and, if a host depends on it, [VERSIONING.md](VERSIONING.md).
+1. Add the page under `src/presentation/pages/` and a route in `src/app/routes/App.tsx` (inside `DefinitionProviders`).
+2. Read data with TanStack Query through a port from `useDependencies()`. Add keys in `src/application/queries/keys.ts`.
+3. Take words from `useT`; add keys to the matching `src/app/configuration/locales/en/*.json`. Double apostrophes in ICU text.
+4. Cover the journey in `test/e2e/` and, if it needs a real browser, `test/browser/`. Run axe on it.
+5. A new public path is a contract change: update the routes table in `README.md` and [VERSIONING.md](VERSIONING.md) if a host depends on it.
 
 ### Adding a domain rule
 
-1. Put a pure function in `src/domain/rules/`. No React and no SDK.
-2. Return a catalog code, not an English sentence. Translate in `src/application/queries/issues.ts` or in the layout for a banner.
-3. Add a case in `test/unit/domain.test.ts`.
+Pure function in `src/domain/rules/`; no React, no SDK. Return a code, not an English sentence. Add a case in `test/unit/domain`. Domain files must stay at 95% coverage.
 
-### Adding a use case
+### Calling a new service route
 
-1. Add it under `src/application/use-cases/`. Screens call the use case. They do not call domain rules directly.
-2. Record a finished user action from the provider with `recordWorkflowAction` or `recordFromReducer`. Do not count autosave, dismiss, or credential keystrokes.
-3. If the metric's `action` set changes, update `src/infrastructure/telemetry/metrics.ts` and [docs/observability/metrics.md](docs/observability/metrics.md) in the same change. The metrics test fails when they differ.
+1. Add or extend a port in `src/domain/repositories/`, an adapter in `src/infrastructure/api/` and a mapper that throws `MappingError` on a missing field.
+2. Pin the new Swagger (`npm run contracts:pin`) and add a contract test.
+3. Use `keyed(key)` for POSTs that must be retried; the SDK sends `Idempotency-Key` on POST only.
 
-### Adding client UI state
+### Recording an action
 
-List filters, header search, gallery selection, the open diagram, and the version diff live in `src/presentation/state/studioUi.ts`. Reset them from `resetStudioUi`, which `test/setup.ts` calls after each test. Do not put connector secrets in that store. Secrets stay on the catalogue in memory and are stripped before `storage()` writes.
+Call `telemetry.done(action)` or `telemetry.failed(action, error)` where the action finishes. If the action set changes, update `src/domain/vocabulary.ts`, `src/infrastructure/telemetry/metrics.ts` and [docs/observability/metrics.md](docs/observability/metrics.md) together; the metrics test fails otherwise. Labels stay `action` and `outcome`.
 
-### Persistence
+### Secrets
 
-`StudioRepository.save` must keep omitting `credentials` and the banner. Do not add a workflow HTTP client until a real API exists. Do not invent an `update:workflow` permission. Writes stay `update:tender` and not read-only, matching drafting.
+Never put a connector secret in a diagram, editor field, query cache, storage, log or label. Use the write-only pattern of `features/connectors/CredentialField.tsx` (uncontrolled input, one adapter call, cleared in `finally`). `config/definition.local.json` and tokens are never committed.
 
 ## Pull requests
 
 - Update [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]` when behavior, the contract, or the image changes.
 - Do not commit `.env`, `docker.local.env`, or a filled-in token. `.npmrc` must keep `${NODE_AUTH_TOKEN}`.
 - Do not commit `.mf/`. It is generated module-federation diagnostics.
-- The CI job runs `tsc`, `npm run lint`, and `npm test` on Node 22.
+- CI runs `tsc`, lint, arch-lint, `test:ci`, the contract check, the bundle budget, the browser suite, and the image build with smoke tests and Trivy.
 - A pull request that changes `src/`, the lockfile, the Dockerfile, nginx, Rsbuild, runtime config, or `index.html` must also update [CHANGELOG.md](CHANGELOG.md). `.github/workflows/changelog-check.yml` fails the pull request otherwise.

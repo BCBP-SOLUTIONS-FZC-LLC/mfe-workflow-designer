@@ -8,7 +8,7 @@ import { APP_ID } from '../../shared/constants/app'
 export const FALLBACK_ENVIRONMENT = import.meta.env.DEV ? 'local' : 'prod'
 
 export function standaloneIdentity(environment: string) {
-  return { serviceName: 'mfe-workflow-designer', domain: 'portal', environment, buildVersion: import.meta.env.BUILD_VERSION }
+  return { serviceName: 'mfe-workflow-designer', domain: 'workflow', environment, buildVersion: import.meta.env.BUILD_VERSION }
 }
 
 export const RUNTIME_CONFIG_TIMEOUT_MS = 5000
@@ -28,7 +28,7 @@ export async function startStandalone(): Promise<void> {
     initializeCore(standaloneIdentity(config?.environment ?? FALLBACK_ENVIRONMENT))
     if (config && !tryGetConfig()) setRuntimeConfig(config)
     if ((config?.environment ?? FALLBACK_ENVIRONMENT) === 'local') {
-      setAuthorizer(roleMapAuthorizer({ studio: ['read:tender', 'update:tender'] }))
+      setAuthorizer(roleMapAuthorizer({ studio: ['read:workflows', 'manage:workflows', 'manage:connector-credentials'] }))
       setAuthzSubject({ roles: ['studio'] })
     }
   } catch (error) {

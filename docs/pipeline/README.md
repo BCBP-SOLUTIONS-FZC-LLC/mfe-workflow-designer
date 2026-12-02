@@ -6,7 +6,7 @@ One workflow file. It runs on a pull request and on a push to `main` or `master`
 
 | Workflow | When | What it decides |
 |---|---|---|
-| [`ci.yml`](../../.github/workflows/ci.yml) | Pull request or push to `main` or `master` | Typecheck, ESLint, Rstest |
+| [`ci.yml`](../../.github/workflows/ci.yml) | Pull request or push to `main` or `master` | Typecheck, ESLint, arch-lint, Rstest with a coverage gate |
 
 Node on the job is **22**, matching `package.json` `engines`. The image builder is Node 26 (`Dockerfile`). Every `npm ci` reads `@bcbp-solutions-fzc-llc/*` from GitHub Packages with `GITHUB_TOKEN` (`packages: read`).
 
@@ -14,16 +14,16 @@ Node on the job is **22**, matching `package.json` `engines`. The image builder 
 
 ```mermaid
 flowchart LR
-    check["check\nnode 22, npm ci\ntsc, eslint, rstest"]
+    check["check\nnode 22, npm ci\ntsc, eslint, arch-lint\nrstest + coverage gate"]
 ```
 
 Source: [`mermaid/ci-flow.mmd`](mermaid/ci-flow.mmd).
 
 | Job | Gate |
 |---|---|
-| `check` | `npm ci`, `npx tsc --noEmit`, `npm run lint`, `npm test` |
+| `check` | `npm ci`, `npx tsc --noEmit`, `npm run lint`, `npm run arch-lint`, `npm run test:ci` (Rstest, then `.github/scripts/coverage-gate.mjs`) |
 
-There is no coverage percentage gate, image scan, browser matrix, or tag-triggered release in this repository. Image build and CVE scanning stay with the platform pipeline that publishes remotes. The local pre-commit hook checks secret files, workflow hygiene, the Dockerfile digest pin, and `tsc --noEmit`. The test suite stays in CI. `changelog-check.yml` fails a pull request that changes the studio, its dependencies, or the image without updating `CHANGELOG.md`.
+The coverage gate runs with a floor of 80% overall and the full 95% for every `src/domain` file. The overall floor rises to 95% with the browser suite (build step 9), which covers the standalone page and the modeler. There is no image scan, browser matrix, or tag-triggered release in this repository. Image build and CVE scanning stay with the platform pipeline that publishes remotes. The local pre-commit hook checks secret files, workflow hygiene, the Dockerfile digest pin, and `tsc --noEmit`. The test suite stays in CI. `changelog-check.yml` fails a pull request that changes the studio, its dependencies, or the image without updating `CHANGELOG.md`.
 
 ## Local equivalents
 

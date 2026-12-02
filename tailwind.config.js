@@ -5,7 +5,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Geist Variable"', '"Inter Variable"', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['"Inter Variable"', 'system-ui', '-apple-system', 'sans-serif'],
       },
       colors: {
         brand: {
@@ -22,6 +22,10 @@ export default {
           muted: 'var(--aura-text-muted)',
           primary: 'var(--aura-primary)',
           'primary-soft': 'var(--aura-primary-soft)',
+          ink: 'var(--aura-primary-ink)',
+          'on-soft': 'var(--aura-primary-on-soft)',
+          danger: 'var(--aura-danger-ink)',
+          warning: 'var(--aura-warning-ink)',
           secondary: 'var(--aura-secondary)',
           'secondary-soft': 'var(--aura-secondary-soft)',
           tertiary: 'var(--aura-tertiary)',
@@ -35,7 +39,9 @@ export default {
         },
       },
       boxShadow: {
-        dash: '0 1px 3px var(--aura-shadow)',
+        // As mfe-tender and mfe-admin: a soft, indigo-tinted card shadow, and the brand button's glow.
+        dash: '0 10px 30px rgba(30, 27, 75, 0.06), 0 2px 6px rgba(30, 27, 75, 0.04)',
+        'login-btn': '0 4px 16px rgba(217, 38, 114, 0.38)',
       },
     },
   },
