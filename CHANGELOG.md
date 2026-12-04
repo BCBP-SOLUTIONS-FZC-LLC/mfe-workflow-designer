@@ -6,6 +6,10 @@ All notable changes to this remote are documented here. Format follows [Keep a C
 
 ## [Unreleased]
 
+### Changed (dependencies)
+
+- Refreshed the pinned `node:26-bookworm` builder image digest in the Dockerfile (`fa52d16` to `a267362`).
+
 ### Changed (shell navigation and theme)
 
 - The remote no longer draws its tab strip. Workflows, Modules, Starters and Connectors are the Workflows sub-menu in web-shell's sidebar, as Tenders and Admin are. Standalone `npm run dev` therefore has no navigation between sections: use the URLs.
