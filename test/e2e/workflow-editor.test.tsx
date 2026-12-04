@@ -40,11 +40,13 @@ beforeEach(() => {
   canvasCalls.updated.length = 0
   canvasCalls.added.length = 0
 })
-afterEach(() => {
+afterEach(async () => {
   Object.assign(editorDelays, original)
+  cleanup()
+  // Leaving the editor fires a last save; let it land on this test's server before the next test installs its own.
+  await new Promise((resolve) => setTimeout(resolve, 50))
   rs.unstubAllGlobals()
   rs.restoreAllMocks()
-  cleanup()
 })
 
 const xmlBox = () => screen.getByLabelText('Diagram XML') as HTMLTextAreaElement
