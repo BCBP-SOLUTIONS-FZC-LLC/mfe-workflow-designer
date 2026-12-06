@@ -20,6 +20,7 @@
 
 | Version | Date | Change |
 |---|---|---|
+| 0.1.10 | 2026-12-06 | Re-read against the updated workflow spec (6 Dec 2026). The only change is WF-UX-5: node override now answers `200` with the override record (stored, reassign signal accepted, assignment may not have moved: re-read the task). It is an Execution action on running tasks, outside D1–D6, so the designer is unchanged. Every other row of the spec is identical to the 1 Dec copy. |
 | 0.1.9 | 2026-12-02 | Step 9: browser suite (Chromium and WebKit run; Firefox could not launch in the sandbox) with axe and the image CSP, accessibility fixes, bundle budget, CI and release workflows, image build, smoke tests and Trivy run locally (clean). G14 closed except what only CI can run (Firefox, Cosign, release workflow). B5 resolved: no CSP violation from modeler or viewer. Docs rewritten. |
 | 0.1.8 | 2026-12-02 | Step 8: D4 and the editor's module mode on the service; the last fixtures deleted (G1 closed); zustand removed. New questions for the Workflow team: no route saves edits to a module draft (module mode saves a whole new version), and the module list carries no archived flag. |
 | 0.1.7 | 2026-12-02 | Step 7: D6 and D5 on the service; metrics for every finished action through a telemetry port; the prototype engine (reducer, seed, storage, rules) deleted, leaving only the fixture module library for D4. G8 closed; G1 open for the module library only; coverage floors 80% / 95%. |
