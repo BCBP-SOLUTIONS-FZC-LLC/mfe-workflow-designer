@@ -177,6 +177,7 @@ describe('D4 one module', () => {
     const behind = await within(used).findByText('Tender review')
     expect(within(behind.closest('li')!).getByText('Behind')).toBeInTheDocument()
     expect(within(behind.closest('li')!).getByText(/uses module v1/)).toBeInTheDocument()
+    expect(within(behind.closest('li')!).getByText(/v\d+ is current/)).toBeInTheDocument()
     expect(within(used.querySelectorAll('li')[1] as HTMLElement).queryByText('Behind')).not.toBeInTheDocument()
     expect(within(used).getByText('A workflow marked behind picks up the newer module version when it is next published.')).toBeInTheDocument()
   })

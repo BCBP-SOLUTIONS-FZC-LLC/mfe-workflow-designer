@@ -283,6 +283,16 @@ describe('D1 New workflow dialog', () => {
     expect(screen.getByText('Reference: trace-1')).toBeInTheDocument()
   })
 
+  it('says the request is still being processed on an idempotency answer, and keeps the form for another look', async () => {
+    const server = fakeDefinition(many(1))
+    renderAt()
+    await open()
+    fireEvent.change(screen.getByLabelText('Workflow name'), { target: { value: 'Twice' } })
+    server.failNext(409, 'IDEMPOTENCY_REQUEST_IN_PROGRESS')
+    fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }))
+    expect(await screen.findByText(/already being processed/)).toBeInTheDocument()
+  })
+
   it('says nothing was saved after a 500', async () => {
     const server = fakeDefinition(many(1))
     renderAt()

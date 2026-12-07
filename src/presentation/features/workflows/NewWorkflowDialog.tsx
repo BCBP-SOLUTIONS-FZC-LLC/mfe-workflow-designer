@@ -224,6 +224,7 @@ type Translate = ReturnType<typeof useT>
 
 function problemSummary(problem: WorkflowProblem, t: Translate): string {
   if (problem.code === 'PLAN_QUOTA_EXCEEDED') return t('list.err.quota', { limit: problem.extras.limit ?? 0, current: problem.extras.currentCount ?? 0 })
+  if (problem.code === 'IDEMPOTENCY_KEY_REPLAY' || problem.code === 'IDEMPOTENCY_REQUEST_IN_PROGRESS') return t('list.err.inProgress')
   if (problem.status === 403) return t('list.err.forbidden')
   if (problem.status === 503 || problem.status === 0) return t('list.err.unavailable')
   return t('list.err.generic', { code: problem.code || String(problem.status) })

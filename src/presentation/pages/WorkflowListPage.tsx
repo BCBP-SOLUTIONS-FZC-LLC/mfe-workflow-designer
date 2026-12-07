@@ -17,7 +17,7 @@ import { useAttentionCount, useWorkflowList } from '../features/workflows/querie
 import type { AppShellOutletContext } from '../state/outletContext'
 
 const DAY: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' }
-const day = (iso: string) => formatDate(iso.slice(0, 10), DAY) || iso
+const day = (iso: string) => formatDate(iso, DAY) || iso
 
 export default function WorkflowListPage({ creating = false }: { creating?: boolean }) {
   useRouteTemplate('/t/:slug/workflows')

@@ -10,6 +10,13 @@ All notable changes to this remote are documented here. Format follows [Keep a C
 
 - Refreshed the pinned `node:26-bookworm` builder image digest in the Dockerfile (`fa52d16` to `a267362`).
 
+### Changed (alignment with the updated workflow spec, 2026-12-06)
+
+- D2's needs-attention banner offers "Fix in a draft" beside "Promote an earlier valid version" (spec D2).
+- D4's "Used by" says which module version is current for a workflow that is behind ("uses module v1 · Behind · v2 is current").
+- Dates show in the viewer's time zone and locale (WF-UX-14): the full timestamp goes to the SDK's `formatDate`, not its UTC day.
+- `IDEMPOTENCY_KEY_REPLAY` and `IDEMPOTENCY_REQUEST_IN_PROGRESS` read "already being processed, wait and refresh" on D1's create dialog and on D2's actions (WF-UX-6); the request is never sent again with a new key.
+
 ### Changed (shell navigation and theme)
 
 - The remote no longer draws its tab strip. Workflows, Modules, Starters and Connectors are the Workflows sub-menu in web-shell's sidebar, as Tenders and Admin are. Standalone `npm run dev` therefore has no navigation between sections: use the URLs.

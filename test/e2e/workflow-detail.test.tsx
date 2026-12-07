@@ -88,6 +88,7 @@ describe('D2 header and overview', () => {
     const banner = await screen.findByText('This workflow needs attention')
     expect(screen.getAllByText('Needs attention').length).toBeGreaterThan(0)
     expect(await within(banner.parentElement!).findByText('Review request: default person left the department')).toBeInTheDocument()
+    expect(within(banner.parentElement!).getByRole('link', { name: 'Fix in a draft' })).toHaveAttribute('href', at('/edit'))
     fireEvent.click(within(banner.parentElement!).getByRole('link', { name: 'Promote an earlier valid version' }))
     expect(where()).toBe(at('/versions'))
   })
