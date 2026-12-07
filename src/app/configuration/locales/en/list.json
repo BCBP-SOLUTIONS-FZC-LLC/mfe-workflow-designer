@@ -62,6 +62,7 @@
   "list.err.invalidXml": "This file isn't a valid BPMN diagram.",
   "list.err.validation": "The diagram has problems:",
   "list.err.quota": "Your plan allows {limit} workflows ({current} in use).",
+  "list.err.inProgress": "That request is already being processed. Wait a moment and check the list before trying again.",
   "list.err.forbidden": "Only administrators can create workflows.",
   "list.err.unavailable": "Nothing was saved. Try again.",
   "list.err.generic": "The workflow could not be created ({code}).",

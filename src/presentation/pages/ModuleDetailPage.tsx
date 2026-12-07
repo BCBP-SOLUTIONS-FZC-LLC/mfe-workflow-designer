@@ -21,7 +21,7 @@ import { useDependencies } from '../state/dependencies'
 import type { AppShellOutletContext } from '../state/outletContext'
 
 const DAY: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' }
-const day = (iso: string | undefined) => (iso ? formatDate(iso.slice(0, 10), DAY) || iso : '')
+const day = (iso: string | undefined) => (iso ? formatDate(iso, DAY) || iso : '')
 const NO_ANSWER: WorkflowProblem = { status: 0, code: '', message: '', fields: [], extras: {} }
 
 export default function ModuleDetailPage() {
@@ -161,7 +161,7 @@ export default function ModuleDetailPage() {
             <li key={`${u.workflowId}-${u.versionId}`} className="border-t border-aura-border py-1.5">
               <Link to={`${workflowsBase}/${u.workflowId}`} className="text-aura-ink underline">{u.workflowName}</Link>
               {` · ${u.versionNumber !== undefined ? t('modules.versionLabel', { version: u.versionNumber }) : t('modules.draftLabel')} · ${t('modules.usesVersion', { version: u.moduleVersionNumber })}`}
-              {u.behind ? <Badge tone="amber">{t('modules.behind')}</Badge> : null}
+              {u.behind ? <> <Badge tone="amber">{t('modules.behind')}</Badge>{data.activeVersion?.versionNumber !== undefined ? ` ${t('modules.currentIs', { version: data.activeVersion.versionNumber })}` : ''}</> : null}
             </li>
           ))}
         </ul>
