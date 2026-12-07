@@ -35,7 +35,7 @@ import { useDependencies } from '../state/dependencies'
 import type { AppShellOutletContext } from '../state/outletContext'
 
 const DAY: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' }
-const day = (iso: string | undefined) => (iso ? formatDate(iso.slice(0, 10), DAY) || iso : '')
+const day = (iso: string | undefined) => (iso ? formatDate(iso, DAY) || iso : '')
 const NO_PROBLEM: WorkflowProblem = { status: 0, code: '', message: '', fields: [], extras: {} }
 
 export default function WorkflowDetailLayout() {
@@ -147,7 +147,8 @@ function AttentionBanner({ workflowId, versionId, base }: { workflowId: string; 
           ))}
         </ul>
       ) : null}
-      <p className="mb-0 mt-2">
+      <p className="mb-0 mt-2 flex flex-wrap gap-x-4 gap-y-1">
+        <Link to={`${base}/edit`} className="text-aura-danger underline">{t('detail.attention.fix')}</Link>
         <Link to={`${base}/versions`} className="text-aura-danger underline">{t('detail.attention.promote')}</Link>
       </p>
     </div>

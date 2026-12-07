@@ -62,6 +62,7 @@
   "modules.usagesFailed": "Where it is used could not be loaded.",
   "modules.usesVersion": "uses module v{version}",
   "modules.behind": "Behind",
+  "modules.currentIs": "v{version} is current",
   "modules.behindNote": "A workflow marked behind picks up the newer module version when it is next published.",
   "modules.contract.title": "Contract",
   "modules.contract.failed": "The contract could not be loaded.",

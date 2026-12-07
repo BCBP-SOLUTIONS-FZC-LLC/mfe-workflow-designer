@@ -18,6 +18,10 @@ export function failureText(problem: WorkflowProblem | null, t: Translate): stri
       return t('detail.err.duplicateKey')
     case 'PLAN_QUOTA_EXCEEDED':
       return t('detail.err.quota', { limit: problem.extras.limit ?? 0, current: problem.extras.currentCount ?? 0 })
+    case 'IDEMPOTENCY_KEY_REPLAY':
+    case 'IDEMPOTENCY_REQUEST_IN_PROGRESS':
+      // WF-UX-6: the first attempt is still running, or the body changed. Wait and look again; never send it with a new key.
+      return t('detail.err.inProgress')
     case 'FORBIDDEN':
       return t('detail.err.forbidden')
     default:
