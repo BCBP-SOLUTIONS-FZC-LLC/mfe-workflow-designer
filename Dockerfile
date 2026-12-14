@@ -1,5 +1,5 @@
 # Pin base images to SHA digests for reproducible, supply-chain-safe builds.
-FROM node:26-bookworm@sha256:fa52d1669505e29b58c042875b1d65c229e0787a3610fd52869b22b68e480853 AS builder
+FROM node:26-bookworm@sha256:a267362a914c45558402f13d3060af8fabefaee587799f2bb03f688108779f4d AS builder
 
 WORKDIR /app
 
