@@ -6,6 +6,11 @@ All notable changes to this remote are documented here. Format follows [Keep a C
 
 ## [Unreleased]
 
+### Added (supply chain)
+
+- **OWASP Dependency-Check.** New `Validate / Dependencies` workflow (`validate-dependencies.yml`), as in commercial-billing-service: Dependency-Check 12.1.3 (pinned, SHA-256 checked) scans `package-lock.json` production dependencies and blocks at CVSS 7 or higher. Runs in CI and release, gates push and the release build, and needs the `NVD_API_KEY` secret. Suppressions only in `config/dependency-check-suppressions.xml` with reason, owner and expiry.
+- **Trivy dependency scan.** CI and release scan `package-lock.json` (production dependencies) with Trivy, since the nginx image scan cannot see the bundled npm packages. Same gate and `.trivyignore` as the image scan; results go to the Security tab under `trivy-deps`. The CI image results now upload under `trivy-image`.
+
 ### Changed (dependencies)
 
 - Refreshed the pinned `node:26-bookworm` builder image digest in the Dockerfile (`fa52d16` to `a267362`).
