@@ -6,6 +6,10 @@ All notable changes to this remote are documented here. Format follows [Keep a C
 
 ## [Unreleased]
 
+### Added (supply chain)
+
+- **Trivy dependency scan.** CI and release scan `package-lock.json` (production dependencies) with Trivy, since the nginx image scan cannot see the bundled npm packages. Same gate and `.trivyignore` as the image scan; results go to the Security tab under `trivy-deps`. The CI image results now upload under `trivy-image`.
+
 ### Changed (alignment with the updated workflow spec, 2026-12-06)
 
 - D2's needs-attention banner offers "Fix in a draft" beside "Promote an earlier valid version" (spec D2).
