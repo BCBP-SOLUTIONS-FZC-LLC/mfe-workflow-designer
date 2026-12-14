@@ -30,6 +30,8 @@ export type Dependencies = {
   runs: RunsLinkPort
   readProblem: (error: unknown) => WorkflowProblem | null
   isAbort: (error: unknown) => boolean
+  /** Opens this workspace's billing page; absent until the workspace is known (standalone page). */
+  openBilling?: (() => void) | undefined
   /** Counts a finished action (docs/observability/metrics.md). `failed` takes the error the call ended with; an aborted call is not counted. */
   telemetry: { done: (action: WorkflowAction) => void; failed: (action: WorkflowAction, error: unknown) => void }
   blankBpmn: (name: string, key: string) => string

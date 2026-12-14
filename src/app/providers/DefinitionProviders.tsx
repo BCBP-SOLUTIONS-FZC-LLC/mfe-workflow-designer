@@ -10,6 +10,7 @@ import { zeebeDescriptor } from '../../infrastructure/bpmn/zeebeDescriptor'
 import { createBpmnCatalogAdapter, createCredentialAdapter, createDraftAdapter, createModuleAdapter, createStarterAdapter, createValidationAdapter, createVersionAdapter, createWorkflowAdapter } from '../../infrastructure/api/definitionAdapters'
 import { createPeopleAdapter, createRunsAdapter } from '../../infrastructure/api/peopleAdapters'
 import { isAbort, readProblem } from '../../infrastructure/api/problem'
+import { billingOpener } from '../../infrastructure/federation/billing'
 import { recordWorkflowAction } from '../../infrastructure/telemetry/metrics'
 import { outcomeOfFailure } from '../../domain/rules/definition'
 import { DependenciesContext, type Dependencies } from '../../presentation/state/dependencies'
@@ -21,7 +22,9 @@ function createQueryClient(): QueryClient {
 
 export default function DefinitionProviders({ children, dependencies }: { children: ReactNode; dependencies?: Dependencies }) {
   const client = useApiClient()
-  const tenantId = useSessionContext()?.tenantId
+  const session = useSessionContext()
+  const tenantId = session?.tenantId
+  const slug = session?.slug
   const own = useMemo<Dependencies>(
     () => ({
       workspace: tenantId ?? 'standalone',
@@ -34,6 +37,7 @@ export default function DefinitionProviders({ children, dependencies }: { childr
       people: createPeopleAdapter({ client, tenantId: () => tenantId }),
       runs: createRunsAdapter({ client, tenantId: () => tenantId }),
       readProblem,
+      openBilling: billingOpener(slug),
       validation: createValidationAdapter(client),
       catalog: createBpmnCatalogAdapter(client),
       isAbort,
@@ -51,7 +55,7 @@ export default function DefinitionProviders({ children, dependencies }: { childr
       },
       moddleExtensions: { zeebe: zeebeDescriptor },
     }),
-    [client, tenantId],
+    [client, tenantId, slug],
   )
   const [queries] = useState(createQueryClient)
   useEffect(() => () => queries.clear(), [queries])

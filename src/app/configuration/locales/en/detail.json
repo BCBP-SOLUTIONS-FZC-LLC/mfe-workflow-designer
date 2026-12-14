@@ -126,6 +126,7 @@
   "detail.err.duplicateKey": "That key is taken.",
   "detail.err.quota": "Your plan allows {limit} workflows ({current} in use).",
   "detail.err.inProgress": "That request is already being processed. Wait a moment and refresh to see the result.",
+  "detail.err.readOnly": "This workspace is read-only, so nothing can be changed. The owner can reactivate it.",
   "detail.err.forbidden": "Only administrators can change workflows.",
   "detail.err.generic": "The action failed ({code}).",
   "viewer.label": "Workflow diagram",
