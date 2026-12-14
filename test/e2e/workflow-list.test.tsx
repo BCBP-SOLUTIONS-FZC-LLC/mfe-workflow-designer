@@ -281,6 +281,20 @@ describe('D1 New workflow dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }))
     expect(await screen.findByText('Your plan allows 5 workflows (5 in use).')).toBeInTheDocument()
     expect(screen.getByText('Reference: trace-1')).toBeInTheDocument()
+    // Without read:billing the prompt names who can change the plan, and offers no link (commercial spec §9.4).
+    expect(screen.getByText('Ask your workspace admin to change the plan.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'View plans and billing' })).not.toBeInTheDocument()
+  })
+
+  it('says a read-only workspace is read-only, not "forbidden", and reads the code in any letter case', async () => {
+    const server = fakeDefinition(many(1))
+    renderAt()
+    await open()
+    fireEvent.change(screen.getByLabelText('Workflow name'), { target: { value: 'Frozen' } })
+    server.failNext(403, 'deny_tenant_read_only')
+    fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }))
+    expect(await screen.findByText(/workspace is read-only/)).toBeInTheDocument()
+    expect(screen.queryByText('Only administrators can create workflows.')).not.toBeInTheDocument()
   })
 
   it('says the request is still being processed on an idempotency answer, and keeps the form for another look', async () => {

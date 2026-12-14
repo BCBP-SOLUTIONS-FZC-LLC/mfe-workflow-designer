@@ -29,6 +29,12 @@ All notable changes to this remote are documented here. Format follows [Keep a C
 
 - Refreshed the pinned `node:26-bookworm` builder image digest in the Dockerfile (`fa52d16` to `a267362`).
 
+### Changed (alignment with the commercial spec, 2026-12-14)
+
+- A plan-limit refusal (`PLAN_QUOTA_EXCEEDED`) on create and on clone now offers the next step (commercial spec §9.4, WS-COM-12): a billing reader gets "View plans and billing" (SDK `navigate('billing', '/t/<slug>/billing')`), anyone else is told to ask a workspace admin. The link waits for the slug and workspace prefix.
+- `DENY_TENANT_READ_ONLY` reads as a read-only workspace, not "only administrators can...". Problem codes are compared case-insensitively (§9.1).
+- Not done: the billing remote itself (`mfe-billing`) and the web-shell items (WS-COM-*) belong to other repositories.
+
 ### Changed (alignment with the updated workflow spec, 2026-12-06)
 
 - D2's needs-attention banner offers "Fix in a draft" beside "Promote an earlier valid version" (spec D2).

@@ -9,6 +9,7 @@ import { issueTextKey } from '../../../domain/rules/definition'
 import { APP_ID } from '../../../shared/constants/app'
 import { Dialog, PrimaryButton, SecondaryButton, TextInput } from '../../components/ui'
 import { useDependencies } from '../../state/dependencies'
+import UpgradePrompt from '../common/UpgradePrompt'
 import { failureText } from './failure'
 import { useClone, useSaveAsStarter, useVersion } from './queries'
 
@@ -90,7 +91,7 @@ export function CloneDialog({ workflowId, versionId, sourceName, onClose, onClon
         <TextInput label={t('detail.clone.key')} value={key} onChange={(v) => { setKey(v); setKeyEdited(true); changed() }} />
         <TextInput label={t('detail.clone.description')} value={description} onChange={(v) => { setDescription(v); changed() }} />
         {invalid ? <p role="alert" className="m-0 text-xs text-aura-danger">{t('detail.err.required')}</p> : null}
-        {problem ? <p role="alert" className="m-0 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{failureText(problem, t)}</p> : null}
+        {problem ? <p role="alert" className="m-0 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{failureText(problem, t)}{problem.code === 'PLAN_QUOTA_EXCEEDED' ? <UpgradePrompt /> : null}</p> : null}
         <div className="flex justify-end gap-2">
           <SecondaryButton onClick={onClose}>{t('detail.cancel')}</SecondaryButton>
           <PrimaryButton type="submit" disabled={clone.isPending}>{t('detail.clone.submit')}</PrimaryButton>
