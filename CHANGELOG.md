@@ -11,6 +11,10 @@ All notable changes to this remote are documented here. Format follows [Keep a C
 - **OWASP Dependency-Check.** New `Validate / Dependencies` workflow (`validate-dependencies.yml`), as in commercial-billing-service: Dependency-Check 12.1.3 (pinned, SHA-256 checked) scans `package-lock.json` production dependencies and blocks at CVSS 7 or higher. Runs in CI and release, gates push and the release build, and needs the `NVD_API_KEY` secret. Suppressions only in `config/dependency-check-suppressions.xml` with reason, owner and expiry.
 - **Trivy dependency scan.** CI and release scan `package-lock.json` (production dependencies) with Trivy, since the nginx image scan cannot see the bundled npm packages. Same gate and `.trivyignore` as the image scan; results go to the Security tab under `trivy-deps`. The CI image results now upload under `trivy-image`.
 
+### Changed (local stack, following mfe-operator)
+
+- `docker-compose.yml` at the repository root replaces `deploy/definition/docker-compose.yml` (`init.sql` stays there). It adds the built remote behind the image's nginx config on 5005 (`WORKFLOWS_PORT`), keeps the Definition Service on 8090 (`DEFINITION_PORT`), and carries a usage header like mfe-operator's. Keycloak and web-shell stay on the host.
+
 ### Added (tests, following mfe-operator)
 
 - `test/integration/remote-entry.test.tsx`: builds the `remote` environment and loads the real `remoteEntry.js` as web-shell does (container global, share scope, missing-SDK failure, integrity pins, assets path, no compiled-in environment), then renders `./App`.
