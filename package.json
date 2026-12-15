@@ -25,6 +25,7 @@
     "contracts:pin": "node scripts/contracts.mjs pin",
     "test:browser": "npm run build && playwright test",
     "budget": "node .github/scripts/bundle-budget.mjs",
+    "seed:definition": "node scripts/seed-definition.mjs",
     "test:smoke": "rstest run --config rstest.smoke.config.ts"
   },
   "devDependencies": {

@@ -15,6 +15,10 @@ All notable changes to this remote are documented here. Format follows [Keep a C
 
 - `docker-compose.yml` at the repository root runs the same Definition Service stack as `deploy/definition/docker-compose.yml`, which stays for running that service alone. It adds the built remote behind the image's nginx config on 5005 (`WORKFLOWS_PORT`) and an Envoy gateway (`envoyproxy/envoy:v1.34.1`, `dev/envoy/envoy.yaml`) in front of the Definition Service on 8090 (`DEFINITION_PORT`; the service itself is no longer published; only `/api/v1/`, `/swagger/` and `/readyz` are forwarded), and carries a usage header like mfe-operator's. Keycloak and web-shell stay on the host.
 
+### Added (local seed data)
+
+- `npm run seed:definition` (`scripts/seed-definition.mjs`): creates sample workflows (the service's `reference.bpmn` as `purchase-request`, plus `vendor-review`, `contract-renewal` published and `onboarding-approval` as a draft), two starters and a published module through the real API on the gateway. A second run skips what exists; a non-local `DEFINITION_URL` is refused unless `SEED_ALLOW_REMOTE=1`.
+
 ### Added (tests, following mfe-operator)
 
 - `test/integration/remote-entry.test.tsx`: builds the `remote` environment and loads the real `remoteEntry.js` as web-shell does (container global, share scope, missing-SDK failure, integrity pins, assets path, no compiled-in environment), then renders `./App`.
