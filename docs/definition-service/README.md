@@ -12,7 +12,7 @@ The image to run now is `ghcr.io/bcbp-solutions-fzc-llc/workflow-definition-serv
 
 ## Local stack
 
-From the repository root (the stack is `docker-compose.yml`; `deploy/definition/init.sql` seeds the databases):
+From the repository root (`docker-compose.yml`, which also serves the built remote; `deploy/definition/docker-compose.yml` is the Definition Service stack on its own):
 
 ```powershell
 docker compose up
