@@ -8,7 +8,8 @@ export default defineConfig({
     options: { url: 'http://localhost:5005/' },
   },
   setupFiles: ['./test/setup.ts'],
-  include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
+  // test/smoke needs a running image: `npm run test:smoke` (rstest.smoke.config.ts), never `npm test`.
+  include: ['test/{unit,integration,contract,e2e}/**/*.test.{ts,tsx}'],
   coverage: {
     provider: 'istanbul',
     reporters: ['text', 'json-summary'],
