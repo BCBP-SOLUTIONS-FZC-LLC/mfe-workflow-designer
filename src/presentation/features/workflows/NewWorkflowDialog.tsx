@@ -7,6 +7,7 @@ import { checkNewWorkflow, suggestKey, type NewWorkflowErrors, type NewWorkflowF
 import type { WorkflowProblem } from '../../../domain/entities/problem'
 import { APP_ID } from '../../../shared/constants/app'
 import IssueList from '../common/IssueList'
+import UpgradePrompt from '../common/UpgradePrompt'
 import { Dialog, PrimaryButton, SecondaryButton, TextInput } from '../../components/ui'
 import { useDependencies } from '../../state/dependencies'
 import { useCreateWorkflow, useStarters } from './queries'
@@ -190,6 +191,7 @@ export default function NewWorkflowDialog({ starterId = '', onClose, onCreated }
         {summary ? (
           <p role="alert" className="m-0 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
             {summary}
+            {problem?.code === 'PLAN_QUOTA_EXCEEDED' ? <UpgradePrompt /> : null}
             {problem?.traceId ? <span className="mt-1 block text-xs">{t('list.err.trace', { trace: problem.traceId })}</span> : null}
           </p>
         ) : null}
@@ -225,6 +227,7 @@ type Translate = ReturnType<typeof useT>
 function problemSummary(problem: WorkflowProblem, t: Translate): string {
   if (problem.code === 'PLAN_QUOTA_EXCEEDED') return t('list.err.quota', { limit: problem.extras.limit ?? 0, current: problem.extras.currentCount ?? 0 })
   if (problem.code === 'IDEMPOTENCY_KEY_REPLAY' || problem.code === 'IDEMPOTENCY_REQUEST_IN_PROGRESS') return t('list.err.inProgress')
+  if (problem.code === 'DENY_TENANT_READ_ONLY') return t('list.err.readOnly')
   if (problem.status === 403) return t('list.err.forbidden')
   if (problem.status === 503 || problem.status === 0) return t('list.err.unavailable')
   return t('list.err.generic', { code: problem.code || String(problem.status) })

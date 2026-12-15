@@ -12,13 +12,13 @@ The image to run now is `ghcr.io/bcbp-solutions-fzc-llc/workflow-definition-serv
 
 ## Local stack
 
-From `deploy/definition`:
+From the repository root (`docker-compose.yml`, which also serves the built remote; `deploy/definition/docker-compose.yml` is the Definition Service stack on its own):
 
 ```powershell
 docker compose up
 ```
 
-That starts PostgreSQL 18, Valkey 8, the catalog plan stand-in, `migrate`, then the server on port 8080. Readiness is `GET http://localhost:8080/readyz`. Swagger is at `/swagger/` because `APP_ENV=dev`. Org & Membership and the secrets store are left empty, so publish checks id shape only and the credential routes answer 503.
+That starts PostgreSQL 18, Valkey 8, the real `iam-catalog-admin`, `migrate`, a dev-only `grants` step, the server behind an Envoy gateway on port 8090 (8080 is Keycloak's; the old `deploy/definition` stack publishes the server on 8090 directly), and the built remote on 5005. Readiness is `GET http://localhost:8090/readyz`. Swagger is at `/swagger/` because `APP_ENV=dev`. Org & Membership and the secrets store are left empty, so publish checks id shape only and the credential routes answer 503.
 
 The dev server proxies `/api/v1` to `127.0.0.1:8080` and adds `x-tenant-id`, `x-user-id`, `x-tenant-roles`, and `x-plan`. Copy [config/definition.example.json](../../config/definition.example.json) to `config/definition.local.json` to change that identity. The example file is the default when the local file is absent. The browser never sends those headers; the SDK forbids them.
 

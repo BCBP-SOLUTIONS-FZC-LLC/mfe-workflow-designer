@@ -11,9 +11,29 @@ All notable changes to this remote are documented here. Format follows [Keep a C
 - **OWASP Dependency-Check.** New `Validate / Dependencies` workflow (`validate-dependencies.yml`), as in commercial-billing-service: Dependency-Check 12.1.3 (pinned, SHA-256 checked) scans `package-lock.json` production dependencies and blocks at CVSS 7 or higher. Runs in CI and release, gates push and the release build, and needs the `NVD_API_KEY` secret. Suppressions only in `config/dependency-check-suppressions.xml` with reason, owner and expiry.
 - **Trivy dependency scan.** CI and release scan `package-lock.json` (production dependencies) with Trivy, since the nginx image scan cannot see the bundled npm packages. Same gate and `.trivyignore` as the image scan; results go to the Security tab under `trivy-deps`. The CI image results now upload under `trivy-image`.
 
+### Changed (local stack, following mfe-operator)
+
+- `docker-compose.yml` at the repository root runs the same Definition Service stack as `deploy/definition/docker-compose.yml`, which stays for running that service alone. It adds the built remote behind the image's nginx config on 5005 (`WORKFLOWS_PORT`) and an Envoy gateway (`envoyproxy/envoy:v1.34.1`, `dev/envoy/envoy.yaml`) in front of the Definition Service on 8090 (`DEFINITION_PORT`; the service itself is no longer published; only `/api/v1/`, `/swagger/` and `/readyz` are forwarded), and carries a usage header like mfe-operator's. Keycloak and web-shell stay on the host.
+
+### Added (local seed data)
+
+- `npm run seed:definition` (`scripts/seed-definition.mjs`): creates sample workflows (the service's `reference.bpmn` as `purchase-request`, plus `vendor-review`, `contract-renewal` published and `onboarding-approval` as a draft), two starters and a published module through the real API on the gateway. A second run skips what exists; a non-local `DEFINITION_URL` is refused unless `SEED_ALLOW_REMOTE=1`.
+
+### Added (tests, following mfe-operator)
+
+- `test/integration/remote-entry.test.tsx`: builds the `remote` environment and loads the real `remoteEntry.js` as web-shell does (container global, share scope, missing-SDK failure, integrity pins, assets path, no compiled-in environment), then renders `./App`.
+- `test/smoke` (`deployment.test.ts`, `env.ts`, README) and `rstest.smoke.config.ts`: a GET-only suite for the image or a deployment. `smoke-tests.sh` runs it after the bash checks, and CI's smoke job installs dependencies for it.
+- `test:unit`, `test:integration`, `test:e2e` and `test:contract` scripts. `npm run test:smoke` now runs the suite and needs `SMOKE_BASE_URL`; CI still runs the bash gate directly. `npm test` no longer picks up `test/smoke`.
+
 ### Changed (dependencies)
 
 - Refreshed the pinned `node:26-bookworm` builder image digest in the Dockerfile (`fa52d16` to `a267362`).
+
+### Changed (alignment with the commercial spec, 2026-12-14)
+
+- A plan-limit refusal (`PLAN_QUOTA_EXCEEDED`) on create and on clone now offers the next step (commercial spec §9.4, WS-COM-12): a billing reader gets "View plans and billing" (SDK `navigate('billing', '/t/<slug>/billing')`), anyone else is told to ask a workspace admin. The link waits for the slug and workspace prefix.
+- `DENY_TENANT_READ_ONLY` reads as a read-only workspace, not "only administrators can...". Problem codes are compared case-insensitively (§9.1).
+- Not done: the billing remote itself (`mfe-billing`) and the web-shell items (WS-COM-*) belong to other repositories.
 
 ### Changed (alignment with the updated workflow spec, 2026-12-06)
 

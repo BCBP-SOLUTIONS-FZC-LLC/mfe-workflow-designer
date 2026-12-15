@@ -37,7 +37,8 @@ function usesOf(v: unknown): ProblemExtras['uses'] {
 export function readProblem(error: unknown): WorkflowProblem | null {
   if (!isProblemError(error)) return null
   const x = error.extensions
-  const code = text(x['code']) || text(error.errorCode)
+  // Codes are compared case-insensitively (commercial spec §9.1): the gateway and the services do not all spell them alike.
+  const code = (text(x['code']) || text(error.errorCode)).toUpperCase()
   const traceId = text(x['trace_id']) || text(error.traceId)
   const extras: ProblemExtras = {}
   const current = num(x['current_record_version'])

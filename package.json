@@ -10,6 +10,10 @@
     "dev": "rsbuild dev",
     "build": "tsc && node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && rsbuild build && node config/remote-manifest-entry.mjs",
     "test": "rstest",
+    "test:unit": "rstest run test/unit",
+    "test:integration": "rstest run test/integration",
+    "test:e2e": "rstest run test/e2e",
+    "test:contract": "rstest run test/contract",
     "test:coverage": "rstest --coverage",
     "typecheck": "tsc --noEmit",
     "hooks:install": "node scripts/install-hooks.mjs",
@@ -21,7 +25,8 @@
     "contracts:pin": "node scripts/contracts.mjs pin",
     "test:browser": "npm run build && playwright test",
     "budget": "node .github/scripts/bundle-budget.mjs",
-    "test:smoke": "bash .github/scripts/smoke-tests.sh"
+    "seed:definition": "node scripts/seed-definition.mjs",
+    "test:smoke": "rstest run --config rstest.smoke.config.ts"
   },
   "devDependencies": {
     "@bcbp-solutions-fzc-llc/eslint-plugin": "1.0.0-alpha.10",

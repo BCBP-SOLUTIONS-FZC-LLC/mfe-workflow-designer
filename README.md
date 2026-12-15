@@ -87,7 +87,8 @@ Open `http://localhost:5005`. Logout without an `onLogout` prop uses the platfor
 | `npm run contracts:check` | The pinned Definition Swagger still matches the contract tests |
 | `npm run test:browser` | Build, then Playwright (Chromium, Firefox, WebKit) with axe and the image's CSP |
 | `npm run budget` | Bundle size budget |
-| `npm run test:smoke` | Smoke tests against the built Docker image |
+| `npm run seed:definition` | Fills the local Definition Service (`docker compose up -d`) with sample workflows, starters and a module. Safe to run again; refuses a non-local URL |
+| `npm run test:smoke` | GET-only smoke suite against a running image or deployment (`SMOKE_BASE_URL`, [test/smoke/README.md](test/smoke/README.md)) |
 | `npm run build` | `tsc`, both bundles, and `dist/remote-manifest-entry.json` |
 | `npm run preview` | Preview the production build |
 | `npm run hooks:install` | Install `.githooks/pre-commit` |

@@ -22,6 +22,9 @@ export function failureText(problem: WorkflowProblem | null, t: Translate): stri
     case 'IDEMPOTENCY_REQUEST_IN_PROGRESS':
       // WF-UX-6: the first attempt is still running, or the body changed. Wait and look again; never send it with a new key.
       return t('detail.err.inProgress')
+    case 'DENY_TENANT_READ_ONLY':
+      // Not an upgrade (commercial spec §9.4): the workspace is read-only until the owner reactivates it.
+      return t('detail.err.readOnly')
     case 'FORBIDDEN':
       return t('detail.err.forbidden')
     default:
