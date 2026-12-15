@@ -1,0 +1,45 @@
+# The local gateway: Envoy in front of the Definition Service (docker-compose.yml). It stands in for the platform
+# gateway, which authenticates and adds the tenant headers; locally web-shell's dev server adds those (DEV_DEFINITION_*),
+# so Envoy passes requests and headers through untouched. Listens on 8080 (published as 8090). Only the Definition
+# Service's routes are forwarded; anything else is a 404 here, as it would be at the real gateway.
+admin:
+  address: { socket_address: { address: 127.0.0.1, port_value: 9901 } }
+static_resources:
+  listeners:
+    - name: gateway
+      address: { socket_address: { address: 0.0.0.0, port_value: 8080 } }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                '@type': type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: definition_gateway
+                generate_request_id: true
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      '@type': type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: definition
+                  virtual_hosts:
+                    - name: definition
+                      domains: ['*']
+                      routes:
+                        - match: { prefix: '/api/v1/' }
+                          route: { cluster: definition, timeout: 30s }
+                        - match: { prefix: '/swagger/' }
+                          route: { cluster: definition, timeout: 30s }
+                        - match: { path: '/readyz' }
+                          route: { cluster: definition, timeout: 5s }
+                        - match: { prefix: '/' }
+                          direct_response: { status: 404 }
+  clusters:
+    - name: definition
+      type: STRICT_DNS
+      connect_timeout: 2s
+      load_assignment:
+        cluster_name: definition
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address: { socket_address: { address: definition, port_value: 8080 } }

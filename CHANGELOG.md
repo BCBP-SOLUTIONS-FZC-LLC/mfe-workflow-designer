@@ -13,7 +13,7 @@ All notable changes to this remote are documented here. Format follows [Keep a C
 
 ### Changed (local stack, following mfe-operator)
 
-- `docker-compose.yml` at the repository root runs the same Definition Service stack as `deploy/definition/docker-compose.yml`, which stays for running that service alone. It adds the built remote behind the image's nginx config on 5005 (`WORKFLOWS_PORT`), keeps the Definition Service on 8090 (`DEFINITION_PORT`), and carries a usage header like mfe-operator's. Keycloak and web-shell stay on the host.
+- `docker-compose.yml` at the repository root runs the same Definition Service stack as `deploy/definition/docker-compose.yml`, which stays for running that service alone. It adds the built remote behind the image's nginx config on 5005 (`WORKFLOWS_PORT`) and an Envoy gateway (`envoyproxy/envoy:v1.34.1`, `dev/envoy/envoy.yaml`) in front of the Definition Service on 8090 (`DEFINITION_PORT`; the service itself is no longer published; only `/api/v1/`, `/swagger/` and `/readyz` are forwarded), and carries a usage header like mfe-operator's. Keycloak and web-shell stay on the host.
 
 ### Added (tests, following mfe-operator)
 

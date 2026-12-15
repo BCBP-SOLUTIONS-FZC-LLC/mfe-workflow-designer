@@ -10,7 +10,7 @@
 # The Definition Service (0.4.0) and iam-catalog-admin images are linux/amd64 only (emulated on Apple Silicon). The
 # server does not migrate on start: `migrate` runs first, then `grants`, then `definition`.
 #
-# Ports: the Definition Service 8090 (DEFINITION_PORT overrides; 8080 is Keycloak's), the remote 5005 (WORKFLOWS_PORT
+# Ports: the gateway (Envoy, in front of the Definition Service) 8090 (DEFINITION_PORT overrides; 8080 is Keycloak's), the remote 5005 (WORKFLOWS_PORT
 # overrides; stop `npm run dev` of this repo first, it uses the same port). Tenant and user for the proxy come from
 # web-shell's DEV_DEFINITION_* variables (config/dev-platform.mjs).
 services:
@@ -26,6 +26,19 @@ services:
       - ./nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro
       - ./nginx/document-headers.conf:/etc/nginx/document-headers.conf:ro
       - ./dist:/usr/share/nginx/html:ro
+    restart: unless-stopped
+
+  # The local gateway: Envoy in front of the Definition Service, on the host port web-shell proxies to (8090; 8080 is
+  # Keycloak's). Config in dev/envoy/envoy.yaml. Only the service's own routes are forwarded.
+  gateway:
+    image: envoyproxy/envoy:v1.34.1
+    command: ['-c', '/etc/envoy/envoy.yaml']
+    ports:
+      - '${DEFINITION_PORT:-8090}:8080'
+    volumes:
+      - ./dev/envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+    depends_on:
+      - definition
     restart: unless-stopped
 
   postgres:
@@ -90,8 +103,7 @@ services:
         condition: service_started
       catalog:
         condition: service_started
-    ports:
-      - '${DEFINITION_PORT:-8090}:8080'  # 8080 is taken by web-shell's Keycloak
+    # Not published: the gateway above is the way in.
     environment:
       MIGRATION_DATABASE_URL: postgres://workflow_migrator:workflow_migrator@postgres:5432/workflow?sslmode=disable
       SYSTEM_DATABASE_URL: postgres://workflow_migrator:workflow_migrator@postgres:5432/workflow?sslmode=disable
