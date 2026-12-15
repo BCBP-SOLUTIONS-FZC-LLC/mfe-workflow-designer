@@ -173,7 +173,7 @@ describe('./App loaded through the container', () => {
     // The text comes from the catalog registered through the shell's SDK; the path is the remote's own.
     expect(await screen.findByRole('heading', { name: /Workflows\s+All workflows/ })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/t/demo/workflows')
-    expect(consumed).toEqual(new Set(['react', 'react/jsx-runtime', 'react-dom', `${SDK}/auth`, `${SDK}/config`, `${SDK}/i18n`, `${SDK}/logging`, `${SDK}/metrics`, `${SDK}/problem`, `${SDK}/react`]))
+    expect(consumed).toEqual(new Set(['react', 'react/jsx-runtime', 'react-dom', `${SDK}/auth`, `${SDK}/config`, `${SDK}/i18n`, `${SDK}/logging`, `${SDK}/metrics`, `${SDK}/nav`, `${SDK}/problem`, `${SDK}/react`]))
   })
 
   it('fails to load when the shell does not provide the SDK (no fallback copy)', async () => {
