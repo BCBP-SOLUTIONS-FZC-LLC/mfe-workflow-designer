@@ -103,7 +103,7 @@ export function AccentButton({
   ariaLabel?: string
 }) {
   return (
-    <button type="button" aria-label={ariaLabel} onClick={onClick} disabled={disabled} className="cursor-pointer rounded-lg border border-[var(--shell-accent-bg,#3dac89)] bg-[var(--shell-accent-bg,#3dac89)] px-3.5 py-2 text-sm font-medium text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60">
+    <button type="button" aria-label={ariaLabel} onClick={onClick} disabled={disabled} className="cursor-pointer rounded-lg border border-[var(--shell-accent-bg,#2a7d62)] bg-[var(--shell-accent-bg,#2a7d62)] px-3.5 py-2 text-sm font-medium text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60">
       {children}
     </button>
   )
@@ -122,7 +122,7 @@ export function DangerButton({
   ariaLabel?: string
 }) {
   return (
-    <button type="button" aria-label={ariaLabel} onClick={onClick} disabled={disabled} className="cursor-pointer rounded-lg border border-[var(--shell-danger-bg,#f03773)] bg-[var(--shell-danger-bg,#f03773)] px-3.5 py-2 text-sm font-medium text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60">
+    <button type="button" aria-label={ariaLabel} onClick={onClick} disabled={disabled} className="cursor-pointer rounded-lg border border-[var(--shell-danger-bg,#d62d63)] bg-[var(--shell-danger-bg,#d62d63)] px-3.5 py-2 text-sm font-medium text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60">
       {children}
     </button>
   )

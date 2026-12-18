@@ -9,6 +9,7 @@ import { createDefinitionServer, DIAGRAM, published, STARTER, wire, type WireWor
 export { DIAGRAM, published, STARTER, wire }
 
 const CSP = /add_header Content-Security-Policy "([^"]+)"/.exec(readFileSync(join(import.meta.dirname, '../../nginx/document-headers.conf'), 'utf8'))?.[1]
+const TOKENS = join(import.meta.dirname, 'shell-tokens.css')
 if (!CSP) throw new Error('nginx/document-headers.conf has no Content-Security-Policy')
 
 export type Watch = { csp: string[]; errors: string[]; failed: string[] }
@@ -46,6 +47,16 @@ export async function serve(page: Page, workflows: WireWorkflow[], starters?: Pa
     const request = route.request()
     const response = await server.handle(request.url(), { method: request.method(), headers: request.headers(), ...(request.postData() ? { body: request.postData()! } : {}) })
     await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
+  })
+  // The standalone page has no shell around it, so the shell's tokens are stood in by a same-origin stylesheet (the CSP allows 'self').
+  await page.route('**/__shell-tokens.css', (route) => route.fulfill({ status: 200, contentType: 'text/css', body: readFileSync(TOKENS, 'utf8') }))
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const link = document.createElement('link')
+      link.rel = 'stylesheet'
+      link.href = '/__shell-tokens.css'
+      document.head.appendChild(link)
+    })
   })
   await page.route('**/*', async (route) => {
     if (route.request().resourceType() !== 'document') return route.fallback()

@@ -11,7 +11,7 @@ export function FiltersButton({ label, active, expanded, onClick }: { label: str
       data-filters-trigger
       aria-expanded={expanded}
       onClick={onClick}
-      className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--shell-filter-color,#8b5cf6)] bg-aura-surface px-3 py-2.5 text-sm font-medium text-[var(--shell-filter-color,#8b5cf6)] hover:bg-aura-hover"
+      className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--shell-filter-color,var(--aura-primary-ink))] bg-aura-surface px-3 py-2.5 text-sm font-medium text-[var(--shell-filter-color,var(--aura-primary-ink))] hover:bg-aura-hover"
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 text-current" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 5h18l-7 8v6l-4-2v-4L3 5z" />
