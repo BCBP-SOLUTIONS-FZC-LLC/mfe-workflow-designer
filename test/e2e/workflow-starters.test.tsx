@@ -82,7 +82,8 @@ describe('D5 gallery', () => {
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: '' } })
     fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'procurement' } })
     await waitFor(() => expect(where()).toContain('category=procurement'))
-    expect(server.callsTo('GET', '/api/v1/starters').at(-1)!.query.get('category')).toBe('procurement')
+    // The URL changes first; the request for it follows, so wait for it instead of reading the last call at once.
+    await waitFor(() => expect(server.callsTo('GET', '/api/v1/starters').at(-1)!.query.get('category')).toBe('procurement'))
   })
 
   it('says what is missing: no starters, nothing that matches, a failure with Retry', async () => {
