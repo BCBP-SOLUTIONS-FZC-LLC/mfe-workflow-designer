@@ -35,6 +35,8 @@
   "editor.save.blocked": "Read only: nothing is saved.",
   "editor.save.retry": "Try saving again",
   "editor.publish": "Publish",
+  "editor.fullscreen.enter": "Full screen",
+  "editor.fullscreen.exit": "Exit full screen",
   "editor.discard": "Discard draft",
   "editor.published": "Published v{version}. New runs use it; running ones keep their version.",
   "editor.discarded": "Draft discarded. The name and description changes stay.",

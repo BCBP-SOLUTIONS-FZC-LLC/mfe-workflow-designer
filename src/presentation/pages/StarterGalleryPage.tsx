@@ -9,7 +9,8 @@ import { canDeleteStarter, groupByCategory, parseGalleryState, toGalleryParams }
 import type { Starter } from '../../domain/entities/definition'
 import { APP_ID } from '../../shared/constants/app'
 import { useDebounced } from '../../shared/hooks/useDebounced'
-import { Badge, PageHeader, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
+import FiltersDrawer, { FiltersButton } from '../components/FiltersDrawer'
+import { Badge, DangerButton, PageHeader, PrimaryButton, SecondaryButton, TextInput } from '../components/ui'
 import { failureText } from '../features/detail/failure'
 import { ConfirmDialog } from '../features/detail/VersionDialogs'
 import { useDeleteStarter, useGallery } from '../features/starters/queries'
@@ -29,6 +30,8 @@ export default function StarterGalleryPage() {
   const state = parseGalleryState(params)
   const [q, setQ] = useState(state.q)
   const [category, setCategory] = useState(state.category)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const activeFilters = (q.trim() !== '' ? 1 : 0) + (category.trim() !== '' ? 1 : 0)
   const settledQ = useDebounced(q, 300)
   const settledCategory = useDebounced(category, 300)
   const gallery = useGallery(state)
@@ -68,13 +71,33 @@ export default function StarterGalleryPage() {
       <PageHeader
         title={t('starters.title')}
         subtitle={t('starters.subtitle')}
-        actions={<PrimaryButton disabled={readOnly} onClick={() => setUploading(true)}>{t('starters.upload')}</PrimaryButton>}
+        actions={
+          <>
+            <FiltersButton label={t('list.filters')} active={activeFilters} expanded={filtersOpen} onClick={() => setFiltersOpen(true)} />
+            <PrimaryButton disabled={readOnly} onClick={() => setUploading(true)}>{t('starters.upload')}</PrimaryButton>
+          </>
+        }
       />
       <p role="status" aria-live="polite" className={message ? 'mb-3 rounded-lg border border-aura-border bg-aura-surface px-3 py-2 text-sm' : 'sr-only'}>{message}</p>
-      <div className="mb-4 grid gap-3 md:grid-cols-2">
-        <TextInput label={t('starters.search')} value={q} onChange={setQ} placeholder={t('starters.searchPlaceholder')} />
-        <TextInput label={t('starters.category')} value={category} onChange={setCategory} />
-      </div>
+      {filtersOpen ? (
+        <FiltersDrawer
+          title={t('list.filters')}
+          closeLabel={t('list.closeFilters')}
+          clearLabel={t('list.clearFilters')}
+          applyLabel={t('list.applyFilters')}
+          canClear={activeFilters > 0}
+          onClear={() => {
+            setQ('')
+            setCategory('')
+          }}
+          onClose={() => setFiltersOpen(false)}
+        >
+          <div className="space-y-5">
+            <TextInput label={t('starters.search')} value={q} onChange={setQ} placeholder={t('starters.searchPlaceholder')} />
+            <TextInput label={t('starters.category')} value={category} onChange={setCategory} />
+          </div>
+        </FiltersDrawer>
+      ) : null}
 
       {gallery.isError ? (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
@@ -105,7 +128,7 @@ export default function StarterGalleryPage() {
                       </Link>
                     ) : null}
                     {!readOnly && canDeleteStarter(starter) ? (
-                      <SecondaryButton ariaLabel={t('starters.deleteNamed', { name: starter.name })} onClick={() => { setError(null); setDeleting(starter) }}>{t('starters.delete')}</SecondaryButton>
+                      <DangerButton ariaLabel={t('starters.deleteNamed', { name: starter.name })} onClick={() => { setError(null); setDeleting(starter) }}>{t('starters.delete')}</DangerButton>
                     ) : null}
                   </div>
                 </article>
@@ -124,7 +147,7 @@ export default function StarterGalleryPage() {
       ) : null}
 
       {uploading ? <UploadStarterDialog onClose={() => setUploading(false)} onUploaded={(name) => { setUploading(false); setMessage(t('starters.uploaded', { name })) }} /> : null}
-      {deleting ? <ConfirmDialog title={t('starters.deleteTitle', { name: deleting.name })} body={t('starters.deleteBody')} confirm={t('starters.delete')} busy={remove.isPending} error={error} onConfirm={doDelete} onClose={() => setDeleting(null)} /> : null}
+      {deleting ? <ConfirmDialog title={t('starters.deleteTitle', { name: deleting.name })} body={t('starters.deleteBody')} confirm={t('starters.delete')} danger busy={remove.isPending} error={error} onConfirm={doDelete} onClose={() => setDeleting(null)} /> : null}
     </div>
   )
 }

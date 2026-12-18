@@ -90,6 +90,44 @@ export function PrimaryButton({
   )
 }
 
+/** Add citation, Ask AI, Replace, Export: the shell's accent fill. */
+export function AccentButton({
+  children,
+  onClick,
+  disabled,
+  ariaLabel,
+}: {
+  children: ReactNode
+  onClick?: () => void
+  disabled?: boolean
+  ariaLabel?: string
+}) {
+  return (
+    <button type="button" aria-label={ariaLabel} onClick={onClick} disabled={disabled} className="cursor-pointer rounded-lg border border-[var(--shell-accent-bg,#3dac89)] bg-[var(--shell-accent-bg,#3dac89)] px-3.5 py-2 text-sm font-medium text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60">
+      {children}
+    </button>
+  )
+}
+
+/** A destructive action (Delete, Remove): the shell's danger fill. */
+export function DangerButton({
+  children,
+  onClick,
+  disabled,
+  ariaLabel,
+}: {
+  children: ReactNode
+  onClick?: () => void
+  disabled?: boolean
+  ariaLabel?: string
+}) {
+  return (
+    <button type="button" aria-label={ariaLabel} onClick={onClick} disabled={disabled} className="cursor-pointer rounded-lg border border-[var(--shell-danger-bg,#f03773)] bg-[var(--shell-danger-bg,#f03773)] px-3.5 py-2 text-sm font-medium text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60">
+      {children}
+    </button>
+  )
+}
+
 export function SecondaryButton({
   children,
   onClick,

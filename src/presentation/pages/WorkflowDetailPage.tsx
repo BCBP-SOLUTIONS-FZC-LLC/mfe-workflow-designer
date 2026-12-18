@@ -12,7 +12,7 @@ import type { WorkflowProblem } from '../../domain/entities/problem'
 import { canCopyVersion, canPromote, derivedStatus, needsAttention } from '../../domain/rules/definition'
 import { APP_ID } from '../../shared/constants/app'
 import { downloadText } from '../../shared/download'
-import { Badge, PageHeader, PrimaryButton, SecondaryButton, SelectInput } from '../components/ui'
+import { AccentButton, Badge, PageHeader, PrimaryButton, SecondaryButton, SelectInput } from '../components/ui'
 import { failureText } from '../features/detail/failure'
 import {
   useArchive,
@@ -333,7 +333,7 @@ export function VersionsTab() {
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap gap-1.5">
                         <SecondaryButton ariaLabel={t('detail.act.viewNamed', { name: label(v) })} onClick={() => setViewing(v)}>{t('detail.act.view')}</SecondaryButton>
-                        <SecondaryButton ariaLabel={t('detail.act.exportNamed', { name: label(v) })} disabled={exporter.isPending} onClick={() => doExport(v)}>{t('detail.act.export')}</SecondaryButton>
+                        <AccentButton ariaLabel={t('detail.act.exportNamed', { name: label(v) })} disabled={exporter.isPending} onClick={() => doExport(v)}>{t('detail.act.export')}</AccentButton>
                         <SecondaryButton ariaLabel={t('detail.act.compareNamed', { name: label(v) })} onClick={() => compare(v)}>{t('detail.act.compare')}</SecondaryButton>
                         {v.status !== 'DRAFT' ? <SecondaryButton ariaLabel={t('detail.act.recheckNamed', { name: label(v) })} disabled={recheck.isPending} onClick={() => doRecheck(v)}>{t('detail.act.recheck')}</SecondaryButton> : null}
                         {!readOnly && canPromote(v) && v.id !== workflow.activeVersionId ? <SecondaryButton ariaLabel={t('detail.act.promoteNamed', { name: label(v) })} onClick={() => { setError(null); setPromoting(v) }}>{t('detail.act.promote')}</SecondaryButton> : null}

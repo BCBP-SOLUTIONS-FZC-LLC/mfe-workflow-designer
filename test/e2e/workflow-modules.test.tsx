@@ -62,6 +62,8 @@ describe('D4 library', () => {
     const server = fakeDefinition(W)
     renderAt()
     await screen.findByRole('link', { name: 'Legal check' })
+    // Scope and search are in the Filters drawer.
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     fireEvent.change(screen.getByLabelText('Scope'), { target: { value: 'global' } })
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Legal check' })).not.toBeInTheDocument())
     expect(where()).toContain('scope=global')

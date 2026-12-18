@@ -72,6 +72,9 @@ describe('D5 gallery', () => {
     const server = fakeDefinition(W, SEED)
     renderAt()
     await screen.findByRole('article', { name: 'Purchase request' })
+    // The search and the category are in the Filters drawer.
+    expect(screen.queryByLabelText('Search')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'kit' } })
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Purchase request' })).not.toBeInTheDocument())
     expect(screen.getByRole('article', { name: 'Review kit' })).toBeInTheDocument()

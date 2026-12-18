@@ -7,7 +7,7 @@ import type { BpmnIssue } from '../../../domain/entities/definition'
 import type { WorkflowProblem } from '../../../domain/entities/problem'
 import { issueTextKey } from '../../../domain/rules/definition'
 import { APP_ID } from '../../../shared/constants/app'
-import { Dialog, PrimaryButton, SecondaryButton, TextInput } from '../../components/ui'
+import { DangerButton, Dialog, PrimaryButton, SecondaryButton, TextInput } from '../../components/ui'
 import { useDependencies } from '../../state/dependencies'
 import UpgradePrompt from '../common/UpgradePrompt'
 import { failureText } from './failure'
@@ -37,7 +37,7 @@ export function ViewDialog({ workflowId, versionId, title, onClose }: { workflow
   )
 }
 
-export function ConfirmDialog({ title, body, confirm, busy, error, onConfirm, onClose }: { title: string; body: ReactNode; confirm: string; busy: boolean; error: string | null; onConfirm: () => void; onClose: () => void }) {
+export function ConfirmDialog({ title, body, confirm, busy, error, onConfirm, onClose, danger }: { title: string; body: ReactNode; confirm: string; busy: boolean; error: string | null; danger?: boolean; onConfirm: () => void; onClose: () => void }) {
   const t = useT(APP_ID)
   return (
     <Dialog title={title} onClose={onClose}>
@@ -45,7 +45,7 @@ export function ConfirmDialog({ title, body, confirm, busy, error, onConfirm, on
       {error ? <p role="alert" className="mb-0 mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
       <div className="mt-4 flex justify-end gap-2">
         <SecondaryButton onClick={onClose}>{t('detail.cancel')}</SecondaryButton>
-        <PrimaryButton disabled={busy} onClick={onConfirm}>{confirm}</PrimaryButton>
+        {danger ? <DangerButton disabled={busy} onClick={onConfirm}>{confirm}</DangerButton> : <PrimaryButton disabled={busy} onClick={onConfirm}>{confirm}</PrimaryButton>}
       </div>
     </Dialog>
   )

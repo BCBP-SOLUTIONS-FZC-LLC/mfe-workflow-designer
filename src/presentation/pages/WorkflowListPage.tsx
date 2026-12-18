@@ -12,6 +12,7 @@ import type { WorkflowSummary } from '../../domain/entities/definition'
 import { APP_ID } from '../../shared/constants/app'
 import { useDebounced } from '../../shared/hooks/useDebounced'
 import { Badge, PageHeader, PrimaryButton, SecondaryButton, SelectInput, TextInput } from '../components/ui'
+import FiltersDrawer, { FiltersButton } from '../components/FiltersDrawer'
 import NewWorkflowDialog from '../features/workflows/NewWorkflowDialog'
 import { useAttentionCount, useWorkflowList } from '../features/workflows/queries'
 import type { AppShellOutletContext } from '../state/outletContext'
@@ -29,6 +30,7 @@ export default function WorkflowListPage({ creating = false }: { creating?: bool
   const [params, setParams] = useSearchParams()
   const state = parseListState(params)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [search, setSearch] = useState(state.search)
   const settled = useDebounced(search, 300)
   const list = useWorkflowList(state)
@@ -51,6 +53,12 @@ export default function WorkflowListPage({ creating = false }: { creating?: bool
   const rows = list.data?.items ?? []
   const total = list.data?.pagination.totalCount ?? 0
   const pages = pageCount(total, list.data?.pagination.limit)
+  // What the Filters button counts: the search and the two selects (the "needs attention" chip shows its own state).
+  const activeFilters = (state.search !== '' ? 1 : 0) + (state.status !== 'all' ? 1 : 0) + (state.draft !== 'all' ? 1 : 0)
+  const clearFilters = () => {
+    setSearch('')
+    update(withFilter(state, { search: '', status: 'all', draft: 'all' }))
+  }
   const filtered = state.search !== '' || state.status !== 'all' || state.draft !== 'all' || state.needsAttention
 
   return (
@@ -59,33 +67,15 @@ export default function WorkflowListPage({ creating = false }: { creating?: bool
         title={t('list.title')}
         section={t('list.section')}
         subtitle={t('list.subtitle')}
-        actions={<PrimaryButton disabled={readOnly} onClick={() => setDialogOpen(true)}>{t('list.create')}</PrimaryButton>}
+        actions={
+          <>
+            <FiltersButton label={t('list.filters')} active={activeFilters} expanded={filtersOpen} onClick={() => setFiltersOpen(true)} />
+            <PrimaryButton disabled={readOnly} onClick={() => setDialogOpen(true)}>{t('list.create')}</PrimaryButton>
+          </>
+        }
       />
       {readOnly ? <p className="mb-3 text-sm text-aura-muted">{t('list.readOnly')}</p> : null}
 
-      <div className="mb-3 grid gap-3 md:grid-cols-3">
-        <TextInput label={t('list.search')} value={search} onChange={setSearch} placeholder={t('list.searchPlaceholder')} />
-        <SelectInput
-          label={t('list.status')}
-          value={state.status}
-          onChange={(value) => update(withFilter(state, { status: value as StatusFilter }))}
-          options={[
-            { value: 'all', label: t('list.status.all') },
-            { value: 'active', label: t('list.status.active') },
-            { value: 'archived', label: t('list.status.archived') },
-          ]}
-        />
-        <SelectInput
-          label={t('list.draft')}
-          value={state.draft}
-          onChange={(value) => update(withFilter(state, { draft: value as DraftFilter }))}
-          options={[
-            { value: 'all', label: t('list.draft.any') },
-            { value: 'yes', label: t('list.draft.yes') },
-            { value: 'no', label: t('list.draft.no') },
-          ]}
-        />
-      </div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -151,6 +141,42 @@ export default function WorkflowListPage({ creating = false }: { creating?: bool
             </SecondaryButton>
           </div>
         </div>
+      ) : null}
+
+      {filtersOpen ? (
+        <FiltersDrawer
+          title={t('list.filters')}
+          closeLabel={t('list.closeFilters')}
+          clearLabel={t('list.clearFilters')}
+          applyLabel={t('list.applyFilters')}
+          canClear={activeFilters > 0}
+          onClear={clearFilters}
+          onClose={() => setFiltersOpen(false)}
+        >
+        <div className="space-y-5">
+            <TextInput label={t('list.search')} value={search} onChange={setSearch} placeholder={t('list.searchPlaceholder')} />
+            <SelectInput
+              label={t('list.status')}
+              value={state.status}
+              onChange={(value) => update(withFilter(state, { status: value as StatusFilter }))}
+              options={[
+                { value: 'all', label: t('list.status.all') },
+                { value: 'active', label: t('list.status.active') },
+                { value: 'archived', label: t('list.status.archived') },
+              ]}
+            />
+            <SelectInput
+              label={t('list.draft')}
+              value={state.draft}
+              onChange={(value) => update(withFilter(state, { draft: value as DraftFilter }))}
+              options={[
+                { value: 'all', label: t('list.draft.any') },
+                { value: 'yes', label: t('list.draft.yes') },
+                { value: 'no', label: t('list.draft.no') },
+              ]}
+            />
+          </div>
+        </FiltersDrawer>
       ) : null}
 
       {open ? <NewWorkflowDialog starterId={params.get('starter') ?? ''} onClose={close} onCreated={(id) => navigate(`${base}/${id}/edit`)} /> : null}
