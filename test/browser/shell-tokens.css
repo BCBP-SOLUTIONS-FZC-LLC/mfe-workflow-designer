@@ -1,4 +1,4 @@
-/* Aura Cybernetic — light & dark tokens (Primary #D92672, Secondary #8A3FFC, Tertiary #00F0FF) */
+/* A stand-in for the shell's master CSS tokens, for the standalone build under test (the real tokens come from web-shell). */
 
 :root,
 html[data-theme='light'] {

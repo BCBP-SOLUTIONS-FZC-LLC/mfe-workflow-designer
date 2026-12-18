@@ -9,6 +9,7 @@ import { MODULE_PAGE_SIZE, parseModuleListState, toModuleListParams, type Module
 import { workflowBase } from '../../application/queries/paths'
 import { APP_ID } from '../../shared/constants/app'
 import { useDebounced } from '../../shared/hooks/useDebounced'
+import FiltersDrawer, { FiltersButton } from '../components/FiltersDrawer'
 import { Badge, PageHeader, PrimaryButton, SecondaryButton, SelectInput, TextInput } from '../components/ui'
 import { NewModuleDialog } from '../features/modules/ModuleDialogs'
 import { useModuleList } from '../features/modules/queries'
@@ -29,6 +30,8 @@ export default function ModuleLibraryPage() {
   const settled = useDebounced(q, 300)
   const list = useModuleList(state)
   const [creating, setCreating] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const activeFilters = (q.trim() !== '' ? 1 : 0) + (state.scope !== 'all' ? 1 : 0)
   // A page that sent the user here (after an archive) can leave a message in the navigation state.
   const notice = (useLocation().state as { notice?: string } | null)?.notice ?? null
 
@@ -44,21 +47,42 @@ export default function ModuleLibraryPage() {
 
   return (
     <div>
-      <PageHeader title={t('modules.title')} subtitle={t('modules.subtitle')} actions={<PrimaryButton disabled={readOnly} onClick={() => setCreating(true)}>{t('modules.create')}</PrimaryButton>} />
+      <PageHeader title={t('modules.title')} subtitle={t('modules.subtitle')} actions={
+          <>
+            <FiltersButton label={t('list.filters')} active={activeFilters} expanded={filtersOpen} onClick={() => setFiltersOpen(true)} />
+            <PrimaryButton disabled={readOnly} onClick={() => setCreating(true)}>{t('modules.create')}</PrimaryButton>
+          </>
+        }
+      />
       <p role="status" aria-live="polite" className={notice ? 'mb-3 rounded-lg border border-aura-border bg-aura-surface px-3 py-2 text-sm' : 'sr-only'}>{notice}</p>
-      <div className="mb-4 grid gap-3 md:grid-cols-2">
-        <TextInput label={t('modules.search')} value={q} onChange={setQ} placeholder={t('modules.searchPlaceholder')} />
-        <SelectInput
-          label={t('modules.scope')}
-          value={state.scope}
-          onChange={(scope) => go({ scope: scope as ModuleScopeFilter, page: 1 })}
-          options={[
-            { value: 'all', label: t('modules.scope.all') },
-            { value: 'tenant', label: t('modules.scope.tenant') },
-            { value: 'global', label: t('modules.scope.global') },
-          ]}
-        />
-      </div>
+      {filtersOpen ? (
+        <FiltersDrawer
+          title={t('list.filters')}
+          closeLabel={t('list.closeFilters')}
+          clearLabel={t('list.clearFilters')}
+          applyLabel={t('list.applyFilters')}
+          canClear={activeFilters > 0}
+          onClear={() => {
+            setQ('')
+            go({ scope: 'all', q: '', page: 1 })
+          }}
+          onClose={() => setFiltersOpen(false)}
+        >
+        <div className="space-y-5">
+            <TextInput label={t('modules.search')} value={q} onChange={setQ} placeholder={t('modules.searchPlaceholder')} />
+            <SelectInput
+              label={t('modules.scope')}
+              value={state.scope}
+              onChange={(scope) => go({ scope: scope as ModuleScopeFilter, page: 1 })}
+              options={[
+                { value: 'all', label: t('modules.scope.all') },
+                { value: 'tenant', label: t('modules.scope.tenant') },
+                { value: 'global', label: t('modules.scope.global') },
+              ]}
+            />
+          </div>
+        </FiltersDrawer>
+      ) : null}
       {list.isError ? (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <p className="m-0">{t('modules.loadFailed')}</p>

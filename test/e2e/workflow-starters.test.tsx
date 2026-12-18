@@ -72,6 +72,9 @@ describe('D5 gallery', () => {
     const server = fakeDefinition(W, SEED)
     renderAt()
     await screen.findByRole('article', { name: 'Purchase request' })
+    // The search and the category are in the Filters drawer.
+    expect(screen.queryByLabelText('Search')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'kit' } })
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Purchase request' })).not.toBeInTheDocument())
     expect(screen.getByRole('article', { name: 'Review kit' })).toBeInTheDocument()
@@ -79,7 +82,8 @@ describe('D5 gallery', () => {
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: '' } })
     fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'procurement' } })
     await waitFor(() => expect(where()).toContain('category=procurement'))
-    expect(server.callsTo('GET', '/api/v1/starters').at(-1)!.query.get('category')).toBe('procurement')
+    // The URL changes first; the request for it follows, so wait for it instead of reading the last call at once.
+    await waitFor(() => expect(server.callsTo('GET', '/api/v1/starters').at(-1)!.query.get('category')).toBe('procurement'))
   })
 
   it('says what is missing: no starters, nothing that matches, a failure with Retry', async () => {

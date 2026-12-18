@@ -1,7 +1,7 @@
 // D3, the editor (LLD §7.3 to §7.6, spec D3): the draft on a modeler limited to the service's allow-list, live validation in a
 // problems panel and as badges, autosave with the draft's lock token, and publish and discard. This page is the composition:
 // the engine is `useDraftEditor`, the canvas is a lazy chunk, and nothing here keeps a catalogue or a secret.
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { useRouteTemplate, useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 import { workflowBase } from '../../application/queries/paths'
@@ -120,6 +120,18 @@ function Workspace(props: WorkspaceProps) {
   const [name, setName] = useState(props.name)
   const [description, setDescription] = useState(props.description)
   const [discarding, setDiscarding] = useState(false)
+  const stage = useRef<HTMLDivElement>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement === stage.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  const label = fullscreen ? t('editor.fullscreen.exit') : t('editor.fullscreen.enter')
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void stage.current?.requestFullscreen?.()
+  }
   const blocked = props.lossy.length > 0 || canvasError !== null
   const editable = !readOnly && !blocked && !props.allowedFailed && props.allowed !== undefined
 
@@ -193,13 +205,26 @@ function Workspace(props: WorkspaceProps) {
       ) : null}
       {editor.publishError ? <PublishError code={editor.publishError.code} status={editor.publishError.status} /> : null}
 
-      <div className="grid gap-3 lg:grid-cols-[1fr_20rem]">
-        <div>
+      <div ref={stage} className={`grid gap-3 lg:grid-cols-[1fr_20rem] ${fullscreen ? 'h-full grid-rows-[minmax(0,1fr)] bg-aura-surface p-3' : ''}`}>
+        <div className={fullscreen ? 'flex min-h-0 flex-col gap-2' : ''}>
           {props.allowed === undefined && !props.allowedFailed ? (
             <p className="text-sm text-aura-muted" aria-busy>{t('editor.loading')}</p>
           ) : (
             <>
-              <AddElementBar allowed={props.allowed ?? []} disabled={!editable} onAdd={(id) => canvas.current?.add(id)} />
+              <div className="flex items-start justify-between gap-2">
+                <AddElementBar allowed={props.allowed ?? []} disabled={!editable} onAdd={(id) => canvas.current?.add(id)} />
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  title={label}
+                  aria-label={label}
+                  className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-aura-border bg-aura-surface text-aura-text hover:bg-aura-hover"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    {fullscreen ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+                  </svg>
+                </button>
+              </div>
             <Suspense fallback={<p className="text-sm text-aura-muted" aria-busy>{t('editor.loading')}</p>}>
               <DiagramCanvas
                 ref={canvas}
@@ -207,6 +232,7 @@ function Workspace(props: WorkspaceProps) {
                 issues={editor.issues}
                 allowed={props.allowed ?? []}
                 readOnly={!editable}
+                fill={fullscreen}
                 onXml={editor.onXml}
                 onSelect={setSelection}
                 onReady={(error) => setCanvasError(error ?? null)}
@@ -214,11 +240,11 @@ function Workspace(props: WorkspaceProps) {
             </Suspense>
             </>
           )}
-          <p className="mb-0 mt-2 text-xs text-aura-muted">
+          <p className={`mb-0 mt-2 text-xs text-aura-muted ${fullscreen ? 'hidden' : ''}`}>
             {t('editor.textAlternative')} <Link to={`${props.base}/nodes`} className="text-aura-ink underline">{t('editor.textAlternativeLink')}</Link>
           </p>
         </div>
-        <div className="flex flex-col gap-3">
+        <div className={`flex flex-col gap-3 ${fullscreen ? 'min-h-0 overflow-auto' : ''}`}>
           <ProblemsPanel issues={editor.issues} validating={editor.validating} failed={editor.validateFailed} onSelect={(id) => canvas.current?.select(id)} />
           <PropertiesPanel view={selection} readOnly={!editable} listBase={props.listBase} onPatch={(id, patch) => canvas.current?.update(id, patch)} />
         </div>

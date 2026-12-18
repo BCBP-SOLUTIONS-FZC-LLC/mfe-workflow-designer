@@ -24,6 +24,8 @@ type Props = {
   issues: BpmnIssue[] | null
   allowed: readonly string[]
   readOnly: boolean
+  /** Fill the space its parent gives it (full screen) instead of the usual fixed height. */
+  fill?: boolean
   onXml: (xml: string) => void
   onSelect: (view: ElementView | null) => void
   /** Called once the diagram is on screen, or with the reason it could not be shown. */
@@ -122,7 +124,7 @@ function allowedModule(entries: readonly PaletteEntry[], label: (entry: PaletteE
   return { __init__: ['allowedPalette', 'allowedContextPad'], allowedPalette: ['type', Palette], allowedContextPad: ['type', ContextPad] }
 }
 
-const DiagramCanvas = forwardRef<CanvasHandle, Props>(function DiagramCanvas({ xml, issues, allowed, readOnly, onXml, onSelect, onReady }, ref) {
+const DiagramCanvas = forwardRef<CanvasHandle, Props>(function DiagramCanvas({ xml, issues, allowed, readOnly, fill, onXml, onSelect, onReady }, ref) {
   const t = useT(APP_ID)
   const { moddleExtensions, elements } = useDependencies()
   const container = useRef<HTMLDivElement>(null)
@@ -255,7 +257,7 @@ const DiagramCanvas = forwardRef<CanvasHandle, Props>(function DiagramCanvas({ x
     }
   }, [issues, live])
 
-  return <div ref={container} role="group" aria-label={t('editor.canvas.label')} className={`h-[62dvh] min-h-[420px] w-full overflow-hidden rounded-xl border border-aura-border bg-white ${readOnly ? 'pointer-events-none opacity-80' : ''}`} />
+  return <div ref={container} role="group" aria-label={t('editor.canvas.label')} className={`${fill ? 'min-h-0 flex-1' : 'h-[62dvh] min-h-[420px]'} w-full overflow-hidden rounded-xl border border-aura-border bg-white ${readOnly ? 'pointer-events-none opacity-80' : ''}`} />
 })
 
 export default DiagramCanvas

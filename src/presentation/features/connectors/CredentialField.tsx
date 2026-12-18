@@ -6,7 +6,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 import type { WorkflowProblem } from '../../../domain/entities/problem'
 import { APP_ID } from '../../../shared/constants/app'
-import { PrimaryButton, SecondaryButton } from '../../components/ui'
+import { AccentButton, DangerButton, PrimaryButton, SecondaryButton } from '../../components/ui'
 import { useDependencies } from '../../state/dependencies'
 import { ConfirmDialog } from '../detail/VersionDialogs'
 
@@ -89,8 +89,8 @@ export default function CredentialField({ connectorType, connectorName, fieldNam
         <span className="font-medium">{fieldName}</span>
         {canManage ? (
           <div className="flex gap-2">
-            <SecondaryButton ariaLabel={t('connectors.replaceNamed', { field: fieldName, connector: connectorName })} onClick={() => { setFailure(null); setOpen(true) }}>{t('connectors.replace')}</SecondaryButton>
-            <SecondaryButton ariaLabel={t('connectors.removeNamed', { field: fieldName, connector: connectorName })} onClick={() => { setFailure(null); setConfirming(true) }}>{t('connectors.remove')}</SecondaryButton>
+            <AccentButton ariaLabel={t('connectors.replaceNamed', { field: fieldName, connector: connectorName })} onClick={() => { setFailure(null); setOpen(true) }}>{t('connectors.replace')}</AccentButton>
+            <DangerButton ariaLabel={t('connectors.removeNamed', { field: fieldName, connector: connectorName })} onClick={() => { setFailure(null); setConfirming(true) }}>{t('connectors.remove')}</DangerButton>
           </div>
         ) : null}
       </div>
@@ -108,7 +108,7 @@ export default function CredentialField({ connectorType, connectorName, fieldNam
       ) : null}
       {failure && !confirming ? <p role="alert" className="mb-0 mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-800">{failureText(failure)}</p> : null}
       {confirming ? (
-        <ConfirmDialog title={t('connectors.removeTitle', { field: fieldName })} body={t('connectors.removeBody')} confirm={t('connectors.remove')} busy={busy} error={failureText(failure)} onConfirm={() => void remove()} onClose={() => setConfirming(false)} />
+        <ConfirmDialog title={t('connectors.removeTitle', { field: fieldName })} body={t('connectors.removeBody')} confirm={t('connectors.remove')} danger busy={busy} error={failureText(failure)} onConfirm={() => void remove()} onClose={() => setConfirming(false)} />
       ) : null}
     </li>
   )

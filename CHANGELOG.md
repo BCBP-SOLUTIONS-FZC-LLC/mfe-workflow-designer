@@ -6,6 +6,15 @@ All notable changes to this remote are documented here. Format follows [Keep a C
 
 ## [Unreleased]
 
+### Added (editor)
+
+- A full-screen button (icon, with a tooltip) on the editor: the canvas, the add-element bar and the problems and properties panels fill the screen through the browser's Fullscreen API. Esc or the same button exits.
+
+### Fixed (accessibility, after the move to the shell's master CSS)
+
+- The primary and danger button fallbacks (used when the shell does not set `--shell-accent-bg` and `--shell-danger-bg`) and the Filters button fallback now meet WCAG AA contrast.
+- The browser suite stands in for the shell's tokens with `test/browser/shell-tokens.css`, since the standalone build has no shell around it.
+
 ### Added (supply chain)
 
 - **OWASP Dependency-Check.** New `Validate / Dependencies` workflow (`validate-dependencies.yml`), as in commercial-billing-service: Dependency-Check 12.1.3 (pinned, SHA-256 checked) scans `package-lock.json` production dependencies and blocks at CVSS 7 or higher. Runs in CI and release, gates push and the release build, and needs the `NVD_API_KEY` secret. Suppressions only in `config/dependency-check-suppressions.xml` with reason, owner and expiry.

@@ -71,6 +71,9 @@ describe('D1 workflow list', () => {
     const server = fakeDefinition([...many(25).map((w, i) => (i % 2 ? w : published(i + 1)))])
     renderAt('/t/demo/workflows?page=2')
     await screen.findByText('Workflow 21')
+    // The filters are in a drawer: hidden until the Filters button opens it.
+    expect(screen.queryByLabelText('Status')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'active' } })
     await waitFor(() => expect(where()).toContain('status=active'))
     expect(where()).not.toContain('page=')
@@ -81,10 +84,31 @@ describe('D1 workflow list', () => {
     expect(last.query.get('has_draft')).toBe('false')
   })
 
+  it('opens the filters in a drawer, counts the active ones, clears them and closes on Escape or the scrim', async () => {
+    fakeDefinition([wire(1, { name: 'Tender review' })])
+    renderAt('/t/demo/workflows?status=active&draft=no')
+    const trigger = await screen.findByRole('button', { name: /^Filters/ })
+    expect(trigger).toHaveTextContent('2')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(trigger)
+    const drawer = screen.getByRole('dialog', { name: 'Filters' })
+    expect(within(drawer).getByLabelText('Status')).toHaveValue('active')
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Clear' }))
+    await waitFor(() => expect(where()).not.toContain('status='))
+    expect(where()).not.toContain('draft=')
+    fireEvent.keyDown(drawer, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    // The scrim is the first of the two "Close filters" buttons (the other is the X in the drawer's header).
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close filters', hidden: true })[0]!)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('searches 300 ms after the last key, by name, on the server', async () => {
     const server = fakeDefinition([wire(1, { name: 'Tender review' }), wire(2, { name: 'Payroll close' })])
     renderAt()
     await screen.findByText('Tender review')
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'pay' } })
     expect(server.callsTo('GET', '/api/v1/workflows').some((c) => c.query.get('search') === 'pay')).toBe(false)
     await waitFor(() => expect(screen.queryByText('Tender review')).not.toBeInTheDocument())
